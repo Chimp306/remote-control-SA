@@ -1,0 +1,142 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <meta name="referrer" content="no-referrer" />
+    <meta name="robots" content="noindex,nofollow" />
+    <meta name="theme-color" content="#102723" />
+    <title>Relay · CTMP</title>
+    <link rel="stylesheet" href="./style.css" />
+    <script defer src="./peerjs.min.js"></script>
+    <script type="module" src="./app.js"></script>
+  </head>
+  <body>
+    <header>
+      <b class="brand"><i aria-hidden="true">∿</i> Relay</b
+      ><span id="role">Host console</span>
+    </header>
+    <main>
+      <div class="intro">
+        <h1 id="title">Your session</h1>
+        <p id="status" role="status">
+          Connect your devices or explore the guest preview.
+        </p>
+      </div>
+      <section id="host">
+        <div class="layout">
+          <div class="card">
+            <h2>Device setup</h2>
+            <label
+              >Stimulation device<select id="toy">
+                <option value="opossum">Opossum</option>
+                <option value="lush">Lovense Lush Mini</option>
+                <option value="vacuglide">VacuGlide 2.0</option>
+              </select></label
+            ><label id="tokenField" hidden
+              >Autoblow device token<input
+                type="password"
+                id="token"
+                autocomplete="off"
+            /></label>
+            <div class="pair">
+              <button id="connectToy">Connect toy</button
+              ><button id="connectCivet">Connect Civet</button>
+            </div>
+            <p class="meta" id="devices"></p>
+            <h3>Civet calibration</h3>
+            <p class="meta">
+              Hold each position and tap its button to capture the live reading.
+            </p>
+            <div id="captures"></div>
+            <p class="meta" id="reading">Waiting for Civet</p>
+            <label
+              >Cutoff (kPa)<input id="cutoff" type="number" step=".1" /></label
+            ><button class="plain" id="mid">Use half/full midpoint</button>
+          </div>
+          <div class="card">
+            <h2>Guest access</h2>
+            <p>
+              Share a private link, then enable control when your guest arrives.
+            </p>
+            <button class="primary" id="invite">Create guest link</button>
+            <div id="sharing" hidden>
+              <label>Guest link<input id="url" readonly /></label>
+              <div class="pair">
+                <button id="copy">Copy link</button
+                ><button id="revoke">End invite</button>
+              </div>
+            </div>
+            <p id="network" role="status">No open invite</p>
+            <div class="pair">
+              <button id="arm">Enable guest</button
+              ><button class="stop" id="stop">Stop</button>
+            </div>
+            <h3>Guest activity</h3>
+            <p id="activity">Idle</p>
+            <div class="meter"><i id="hostBar"></i></div>
+            <p id="hostEdge" aria-live="polite"></p>
+            <h3>Try the controls</h3>
+            <div class="pair">
+              <button id="self">Test my toy</button
+              ><a
+                id="preview"
+                href="?preview=opossum"
+                target="_blank"
+                rel="noopener"
+                >Guest preview</a
+              >
+            </div>
+            <p class="meta">
+              Toy test uses your connected devices. Guest preview simulates both
+              devices.
+            </p>
+          </div>
+        </div>
+      </section>
+      <section id="guest" hidden>
+        <div class="card">
+          <div class="line">
+            <h2 id="guestToy">Controller</h2>
+            <strong id="edges">0 edges</strong>
+          </div>
+          <label>Arousal</label>
+          <div class="meter"><i id="bar"></i></div>
+          <p class="edge" id="message" aria-live="polite">
+            Ready when you are.
+          </p>
+          <div class="pair">
+            <label
+              >Input<select id="input">
+                <option value="motion">Motion pad</option>
+                <option value="slider">Hold slider</option>
+              </select></label
+            ><label id="modeField"
+              >Channels<select id="mode">
+                <option>Together</option>
+                <option>Alternate</option>
+                <option>Chase</option>
+                <option>A only</option>
+                <option>B only</option>
+              </select></label
+            >
+          </div>
+          <button id="pad" aria-label="Motion control pad">
+            <span id="padTitle">Move up and down</span
+            ><small id="padHint">Speed follows your finger · lift to stop</small
+            ><i id="marker"></i>
+          </button>
+          <div class="line">
+            <span>Edge cooldown</span>
+            <div class="step">
+              <button id="minus" aria-label="Shorten cooldown">−</button
+              ><output id="seconds">15s</output
+              ><button id="plus" aria-label="Extend cooldown">+</button>
+            </div>
+          </div>
+          <button id="guestStop" class="stop">Stop session</button>
+        </div>
+      </section>
+    </main>
+  </body>
+</html>

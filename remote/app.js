@@ -1,0 +1,649 @@
+import { Session, toys, modes } from "./session.js";
+import { DeviceManager } from "../solo2/devices.js";
+const $ = (id) => document.getElementById(id),
+  clock = () => performance.now();
+const inviteId = location.hash.slice(1),
+  isGuest = Boolean(inviteId);
+const demo = new URLSearchParams(location.search).get("preview"),
+  preview = Object.hasOwn(toys, demo) && !isGuest;
+let toy = preview ? demo : "opossum",
+  owner = preview ? "preview" : "",
+  peer = null,
+  conn = null;
+let pressure = 0,
+  sensorTime = -Infinity,
+  activeOutput = false,
+  lastTick = clock(),
+  snapshot = null,
+  lastSnapshot = 0;
+let briefTestUntil = 0;
+let calibration = {},
+  cutoff = 20.5,
+  lastReply = 0,
+  lastRequest = -Infinity,
+  stopFailure = false;
+let pointer = null,
+  keyDown = false,
+  pos = 0.5,
+  level = 0,
+  lastMove = 0,
+  lastY = 0,
+  previousMotion = 0;
+const state = new Session(),
+  keys = ["Zero", "Base", "Half", "Full"];
+const status = (s) => {
+  if ($("status").textContent !== s) $("status").textContent = s;
+};
+const net = (s) => {
+  $("network").textContent = s;
+  if (isGuest) status(s);
+};
+const dev = new DeviceManager({
+  onPressure(v) {
+    pressure = v;
+    sensorTime = clock();
+    handlePressure();
+  },
+  onStatus(k, s) {
+    updateSetup();
+    if (
+      state.armed &&
+      !preview &&
+      s !== "connected" &&
+      (k === toy || k === "civet")
+    )
+      halt("Device connection changed. Control stopped.");
+  },
+  onFault: (m) => halt(m),
+});
+function clearTouch() {
+  level = 0;
+  pointer = null;
+  keyDown = false;
+  previousMotion = 0;
+}
+function zero() {
+  if (!activeOutput) return;
+  activeOutput = false;
+  const target = toy;
+  dev.stop(target).catch((e) => {
+    stopFailure = true;
+    halt(e.message);
+  });
+}
+function halt(reason) {
+  state.stop();
+  briefTestUntil = 0;
+  owner = "";
+  clearTouch();
+  zero();
+  if (!isGuest && !preview) $("guest").hidden = true;
+  status(reason);
+  updateSetup();
+}
+function handlePressure() {
+  if (state.pressure(pressure, cutoff, clock())) {
+    clearTouch();
+    zero();
+  }
+}
+function validCalibration() {
+  return (
+    keys.every((k) => Number.isFinite(calibration[k])) &&
+    calibration.Full > calibration.Half &&
+    calibration.Half > calibration.Base
+  );
+}
+function save() {
+  try {
+    localStorage.setItem(
+      "relay.cal.v1",
+      JSON.stringify({ calibration, cutoff }),
+    );
+  } catch {}
+}
+function midpoint() {
+  if (Number.isFinite(calibration.Half) && Number.isFinite(calibration.Full)) {
+    cutoff = +(0.5 * (calibration.Half + calibration.Full)).toFixed(2);
+    $("cutoff").value = cutoff;
+    save();
+    handlePressure();
+  }
+}
+function updateSetup() {
+  $("devices").textContent =
+    toys[toy] +
+    " · " +
+    dev.status(toy) +
+    "   /   Civet · " +
+    dev.status("civet");
+  $("preview").href = "?preview=" + toy;
+  $("tokenField").hidden = toy !== "vacuglide";
+  for (const k of keys) {
+    const b = $("cal" + k);
+    if (b) {
+      b.disabled = state.armed;
+      b.textContent =
+        k +
+        " · " +
+        (Number.isFinite(calibration[k])
+          ? calibration[k].toFixed(2)
+          : "Capture");
+    }
+  }
+  $("arm").disabled = !conn?.open || state.armed;
+  $("self").disabled = state.armed;
+  $("toy").disabled = state.armed;
+}
+function arm(source) {
+  if (stopFailure)
+    return status(
+      "A stop could not be confirmed. Check the device controls, then press Connect toy to confirm zero output.",
+    );
+  if (!dev.connected(toy)) return status("Connect your selected toy first.");
+  if (source === "self" && !dev.connected("civet")) {
+    if (state.until)
+      return status("Reconnect Civet to clear the active cooldown.");
+    owner = source;
+    state.arm();
+    briefTestUntil = clock() + 5000;
+    lastTick = clock();
+    $("guest").hidden = false;
+    updateSetup();
+    status("Five-second toy test · output capped at 10%.");
+    $("guest").scrollIntoView({ behavior: "smooth" });
+    return;
+  }
+  if (!dev.connected("civet"))
+    return status("Connect Civet before enabling guest control.");
+  if (
+    !validCalibration() ||
+    cutoff <= calibration.Base ||
+    cutoff > calibration.Full
+  )
+    return status(
+      "Capture all four readings and set the cutoff above Base and at or below Full.",
+    );
+  if (clock() - sensorTime > 1500)
+    return status("Waiting for a fresh Civet reading.");
+  if (pressure >= cutoff)
+    return status("Let the Civet reading fall below cutoff before starting.");
+  if (source === "remote" && !conn?.open) return status("Waiting for a guest.");
+  owner = source;
+  state.arm();
+  lastReply = clock();
+  lastTick = clock();
+  $("guest").hidden = source !== "self";
+  updateSetup();
+  status(
+    source === "self"
+      ? "Local toy test enabled. Use the pad below."
+      : "Guest control enabled.",
+  );
+  if (source === "self") $("guest").scrollIntoView({ behavior: "smooth" });
+}
+function current() {
+  let [a, b] = state.channels(clock(), toy);
+  if (briefTestUntil) {
+    a = Math.min(a, 10);
+    b = Math.min(b, 10);
+  }
+  return {
+    type: "state",
+    toy,
+    epoch: state.epoch,
+    stamp: clock(),
+    armed: state.armed,
+    mode: state.mode,
+    seconds: state.seconds,
+    edges: state.edges,
+    message: state.message,
+    rest: state.until
+      ? Math.max(0, Math.ceil((state.until - clock()) / 1000))
+      : 0,
+    held: !!state.until,
+    bar: Math.min(
+      1,
+      Math.max(
+        0,
+        (pressure - (calibration.Base || 0)) /
+          Math.max(0.01, cutoff - (calibration.Base || 0)),
+      ),
+    ),
+    a,
+    b,
+  };
+}
+function render(s) {
+  if (!s || !Object.hasOwn(toys, s.toy)) return;
+  if (snapshot?.epoch !== s.epoch || !s.armed || s.held) clearTouch();
+  snapshot = s;
+  lastSnapshot = clock();
+  $("guestToy").textContent = toys[s.toy];
+  $("edges").textContent = s.edges + (s.edges === 1 ? " edge" : " edges");
+  $("bar").style.width = s.bar * 100 + "%";
+  $("modeField").hidden = s.toy !== "opossum";
+  $("seconds").textContent = s.seconds + "s";
+  $("message").textContent =
+    [
+      s.message,
+      s.held
+        ? s.rest
+          ? "Cooldown · " + s.rest + "s"
+          : "Waiting for the bar to settle"
+        : "",
+    ]
+      .filter(Boolean)
+      .join("  ·  ") ||
+    (s.armed
+      ? "Ready when you are."
+      : "Waiting for the host to enable control.");
+  $("pad").disabled = !s.armed || s.held;
+  $("marker").style.bottom = pos * 98 + "%";
+}
+function receive(d, source) {
+  if (!d || typeof d !== "object") return;
+  if (d.type === "stop") {
+    if (owner === source) halt("Session stopped.");
+    return;
+  }
+  if (
+    source === "remote" &&
+    d.type === "heartbeat" &&
+    Number.isFinite(d.stamp) &&
+    clock() - d.stamp < 1500 &&
+    d.stamp <= clock()
+  ) {
+    lastReply = clock();
+    return;
+  }
+  if (source !== owner || !state.armed) return;
+  if (
+    d.type === "time" &&
+    [-3, 3].includes(d.delta) &&
+    clock() - lastRequest > 180
+  ) {
+    state.cooldown(state.seconds + d.delta);
+    lastRequest = clock();
+    return;
+  }
+  if (d.type === "input") {
+    state.command(d, clock());
+    if (state.level === 0) zero();
+  }
+}
+function send(d) {
+  if (conn?.open) {
+    try {
+      conn.send(d);
+    } catch {
+      closeRoom("Connection lost.");
+    }
+  }
+}
+function action(d) {
+  if (isGuest) send(d);
+  else receive(d, preview ? "preview" : "self");
+}
+function sendTouch() {
+  if (!snapshot) return;
+  action({
+    type: "input",
+    epoch: snapshot.epoch,
+    stamp: snapshot.stamp,
+    mode: $("mode").value,
+    position: pos,
+    level,
+  });
+}
+function release() {
+  clearTouch();
+  sendTouch();
+}
+function closeRoom(message) {
+  const old = peer;
+  conn = null;
+  peer = null;
+  old?.destroy();
+  $("sharing").hidden = true;
+  $("url").value = "";
+  $("invite").disabled = false;
+  if (owner === "remote" || isGuest) halt(message);
+  if (isGuest) {
+    snapshot = null;
+    $("pad").disabled = true;
+  }
+  net(message);
+  updateSetup();
+}
+function wire(c, host) {
+  conn = c;
+  let opened = false;
+  const timeout = setTimeout(() => {
+    if (conn === c && !opened)
+      closeRoom("Connection timed out. Create a fresh invite and try again.");
+  }, 20000);
+  c.on("open", () => {
+    if (conn !== c) return;
+    opened = true;
+    clearTimeout(timeout);
+    lastReply = lastSnapshot = clock();
+    net(
+      host
+        ? "Guest connected. Enable control when ready."
+        : "Connected · waiting for host",
+    );
+    updateSetup();
+  });
+  c.on("data", (d) => {
+    if (conn !== c || !c.open) return;
+    if (host) receive(d, "remote");
+    else if (d?.type === "state") {
+      render(d);
+      send({ type: "heartbeat", stamp: d.stamp });
+      status(
+        d.armed
+          ? "Connected · guest control enabled"
+          : "Connected · waiting for host",
+      );
+    }
+  });
+  const lost = () => {
+    clearTimeout(timeout);
+    if (conn === c)
+      closeRoom("Guest link closed. Create a new invite to reconnect.");
+  };
+  c.on("error", lost);
+  c.on("close", lost);
+}
+function startPeer(host) {
+  try {
+    const id = crypto.randomUUID(),
+      p = new Peer(id, { secure: true });
+    peer = p;
+    const timer = setTimeout(() => {
+      if (peer === p && !p.open)
+        closeRoom("Signalling unavailable. Try a new connection.");
+    }, 20000);
+    p.on("open", () => {
+      clearTimeout(timer);
+      if (peer !== p) return;
+      if (host) {
+        $("url").value = location.origin + location.pathname + "#" + id;
+        $("sharing").hidden = false;
+        net("Invite ready · waiting for guest");
+      } else wire(p.connect(inviteId, { reliable: true }), false);
+    });
+    p.on("error", (e) => {
+      if (peer === p) closeRoom("Connection failed · " + e.message);
+    });
+    p.on("connection", (c) => {
+      if (!host || conn || peer !== p) {
+        c.on("open", () => c.close());
+        return;
+      }
+      wire(c, true);
+    });
+  } catch (e) {
+    closeRoom(e.message);
+  }
+}
+function tick() {
+  const now = clock();
+  if (isGuest) {
+    if (conn?.open && now - lastSnapshot > 2200) {
+      closeRoom("Host connection lost.");
+      return;
+    }
+  } else {
+    if (preview) {
+      if (state.armed) {
+        pressure = Math.max(
+          0,
+          Math.min(
+            100,
+            pressure +
+              (state.level > 0 && !state.until ? state.level * 0.018 : -1.7),
+          ),
+        );
+        handlePressure();
+      }
+    } else if (
+      state.armed &&
+      (now - lastTick > 550 ||
+        (briefTestUntil ? now >= briefTestUntil : now - sensorTime > 1500) ||
+        (owner === "remote" && now - lastReply > 1600))
+    )
+      halt(
+        briefTestUntil
+          ? "Five-second toy test finished."
+          : "Session paused after a signal gap. Enable control again when ready.",
+      );
+    const s = current();
+    if (!preview && state.armed) {
+      if (s.a || s.b) {
+        activeOutput = true;
+        dev
+          .setOutput(
+            toy,
+            { a: toy === "lush" ? s.a * 0.65 : s.a, b: s.b },
+            { hardwareCap: 40, speedCap: 20 },
+          )
+          .catch((e) => halt(e.message));
+      } else zero();
+    }
+    $("hostBar").style.width = s.bar * 100 + "%";
+    $("activity").textContent =
+      (owner === "self"
+        ? "Local test"
+        : owner === "remote"
+          ? "Guest"
+          : "Idle") +
+      " · " +
+      (s.held
+        ? "Cooldown " + s.rest + "s"
+        : s.armed
+          ? toy === "opossum"
+            ? s.mode +
+              " · A " +
+              Math.round(s.a) +
+              "% / B " +
+              Math.round(s.b) +
+              "%"
+            : "Control " + Math.round(s.a) + "%"
+          : "Output stopped");
+    $("hostEdge").textContent =
+      s.edges + " edges" + (s.message ? " · " + s.message : "");
+    $("reading").textContent =
+      now - sensorTime <= 1500
+        ? "Live pressure · " + pressure.toFixed(2) + " kPa"
+        : "Waiting for Civet";
+    if (owner === "self" || preview) render(s);
+    if (conn?.open) send({ ...s, armed: s.armed && owner === "remote" });
+  }
+  lastTick = now;
+  if (pointer !== null || keyDown) {
+    if ($("input").value === "motion" && !keyDown && now - lastMove > 160)
+      level = 0;
+    sendTouch();
+  }
+}
+function position(e) {
+  let r = $("pad").getBoundingClientRect();
+  return Math.max(0, Math.min(1, 1 - (e.clientY - r.top) / r.height));
+}
+$("pad").onpointerdown = (e) => {
+  if (pointer !== null || !snapshot?.armed) return;
+  e.preventDefault();
+  pointer = e.pointerId;
+  e.currentTarget.setPointerCapture(pointer);
+  pos = lastY = position(e);
+  lastMove = clock();
+  level = $("input").value === "slider" ? pos * 100 : 0;
+  sendTouch();
+};
+$("pad").onpointermove = (e) => {
+  if (e.pointerId !== pointer) return;
+  pos = position(e);
+  let now = clock(),
+    speed = (Math.abs(pos - lastY) * 65000) / Math.max(12, now - lastMove);
+  previousMotion = 0.35 * previousMotion + 0.65 * Math.min(100, speed);
+  level = $("input").value === "slider" ? pos * 100 : previousMotion;
+  lastY = pos;
+  lastMove = now;
+};
+for (const event of ["pointerup", "pointercancel", "lostpointercapture"])
+  $("pad").addEventListener(event, (e) => {
+    if (e.pointerId === pointer) release();
+  });
+$("pad").onkeydown = (e) => {
+  if ([" ", "ArrowUp", "ArrowDown"].includes(e.key)) {
+    e.preventDefault();
+    keyDown = true;
+    pos = Math.max(
+      0,
+      Math.min(
+        1,
+        pos + (e.key === "ArrowUp" ? 0.05 : e.key === "ArrowDown" ? -0.05 : 0),
+      ),
+    );
+    level = pos * 100;
+    sendTouch();
+  }
+};
+$("pad").onkeyup = release;
+$("pad").onblur = release;
+$("input").onchange = () => {
+  release();
+  const slider = $("input").value === "slider";
+  $("padTitle").textContent = slider ? "Hold a level" : "Move up and down";
+  $("padHint").textContent = slider
+    ? "Higher is stronger · lift to stop"
+    : "Speed follows your finger · lift to stop";
+};
+$("minus").onclick = () => action({ type: "time", delta: -3 });
+$("plus").onclick = () => action({ type: "time", delta: 3 });
+$("guestStop").onclick = () => {
+  release();
+  action({ type: "stop" });
+  if (preview) {
+    status("Preview stopped. Reload to try again.");
+    render(current());
+  }
+};
+$("invite").onclick = () => {
+  if (state.armed) halt("Local test ended.");
+  Object.assign(state, new Session());
+  $("invite").disabled = true;
+  net("Opening invite…");
+  startPeer(true);
+};
+$("revoke").onclick = () => closeRoom("Invite ended.");
+$("copy").onclick = async () => {
+  try {
+    await navigator.clipboard.writeText($("url").value);
+    net("Link copied.");
+  } catch {
+    $("url").select();
+    net("Select and copy the link.");
+  }
+};
+$("connectToy").onclick = () =>
+  dev
+    .connect(toy, { token: $("token").value.trim() })
+    .then(() => {
+      if (stopFailure) {
+        dev
+          .stop(toy)
+          .then(() => {
+            stopFailure = false;
+            status("Zero output confirmed.");
+          })
+          .catch((e) => status(e.message));
+      } else status("Toy connected.");
+    })
+    .catch((e) => status(e.message));
+$("connectCivet").onclick = () =>
+  dev.connect("civet").catch((e) => status(e.message));
+$("toy").onchange = async () => {
+  const old = toy;
+  halt("Device selection changed.");
+  toy = $("toy").value;
+  updateSetup();
+  try {
+    await dev.disconnect(old);
+  } catch (e) {
+    status(e.message);
+  }
+};
+$("arm").onclick = () => arm("remote");
+$("self").onclick = () => arm("self");
+$("stop").onclick = () => halt("Stopped by host.");
+$("mid").onclick = midpoint;
+$("cutoff").onchange = () => {
+  const v = $("cutoff").valueAsNumber;
+  if (!Number.isFinite(v) || v <= calibration.Base || v > calibration.Full) {
+    $("cutoff").value = cutoff;
+    status("Choose a cutoff above Base and at or below Full.");
+    return;
+  }
+  cutoff = v;
+  save();
+  handlePressure();
+};
+for (const k of keys) {
+  let b = document.createElement("button");
+  b.id = "cal" + k;
+  b.onclick = () => {
+    if (!dev.connected("civet") || clock() - sensorTime > 1500)
+      return status("Connect Civet and wait for a fresh reading.");
+    calibration[k] = pressure;
+    if (k === "Half" || k === "Full") midpoint();
+    save();
+    updateSetup();
+  };
+  $("captures").append(b);
+}
+try {
+  const v = JSON.parse(localStorage.getItem("relay.cal.v1"));
+  if (v?.calibration && Number.isFinite(v.cutoff)) {
+    calibration = v.calibration;
+    cutoff = v.cutoff;
+  }
+} catch {}
+$("cutoff").value = cutoff;
+updateSetup();
+if (isGuest || preview) {
+  $("host").hidden = true;
+  $("guest").hidden = false;
+  $("pad").disabled = true;
+  $("title").textContent = "Guest controls";
+  $("role").textContent = preview ? "Guest preview" : "Guest console";
+  if (preview) {
+    calibration = { Base: 0 };
+    cutoff = 75;
+    state.arm();
+    status("Preview · move the pad to build simulated arousal.");
+    render(current());
+  } else if (/^[a-f0-9-]{36}$/i.test(inviteId)) {
+    status("Connecting to host…");
+    startPeer(false);
+  } else status("This invite is invalid. Ask for a fresh link.");
+}
+function leave() {
+  release();
+  if (isGuest) action({ type: "stop" });
+  else if (state.armed) halt("Control stopped when the page lost visibility.");
+}
+document.addEventListener("visibilitychange", () => {
+  if (document.hidden && !preview) leave();
+});
+window.addEventListener("pagehide", leave);
+document.addEventListener("keydown", (e) => {
+  if (e.key === "Escape") {
+    release();
+    if (isGuest) action({ type: "stop" });
+    else halt("Stopped.");
+  }
+});
+setInterval(tick, 100);
