@@ -2,7 +2,9 @@ import { Session, toys, modes } from "./session.js";
 import { DeviceManager } from "../solo2/devices.js";
 const $ = (id) => document.getElementById(id),
   clock = () => performance.now();
-const inviteId = location.hash.slice(1),
+const inviteCode = location.hash.slice(1);
+const shortCode = /^[a-z]{4}$/i.test(inviteCode);
+const inviteId = shortCode ? "ctmp-relay-" + inviteCode.toUpperCase() : inviteCode,
   isGuest = Boolean(inviteId);
 const demo = new URLSearchParams(location.search).get("preview"),
   preview = Object.hasOwn(toys, demo) && !isGuest;
@@ -356,9 +358,20 @@ function wire(c, host) {
   c.on("error", lost);
   c.on("close", lost);
 }
-function startPeer(host) {
+function randomCode() {
+  let code;
+  do {
+    code = Array.from({ length: 4 }, () =>
+      String.fromCharCode(65 + Math.floor(Math.random() * 26)),
+    ).join("");
+  } while (code === "SOLO");
+  return code;
+}
+
+function startPeer(host, attempt = 0) {
   try {
-    const id = crypto.randomUUID(),
+    const code = host ? randomCode() : null,
+      id = host ? "ctmp-relay-" + code : crypto.randomUUID(),
       p = new Peer(id, { secure: true });
     peer = p;
     const timer = setTimeout(() => {
@@ -369,13 +382,21 @@ function startPeer(host) {
       clearTimeout(timer);
       if (peer !== p) return;
       if (host) {
-        $("url").value = location.origin + location.pathname + "#" + id;
+        $("url").value = location.origin + "/" + code;
         $("sharing").hidden = false;
         net("Invite ready · waiting for guest");
       } else wire(p.connect(inviteId, { reliable: true }), false);
     });
     p.on("error", (e) => {
-      if (peer === p) closeRoom("Connection failed · " + e.message);
+      if (peer !== p) return;
+      if (host && !p.open && e.type === "unavailable-id" && attempt < 8) {
+        clearTimeout(timer);
+        peer = null;
+        p.destroy();
+        startPeer(true, attempt + 1);
+        return;
+      }
+      closeRoom(e.type === "peer-unavailable" ? "This invite is closed. Ask the host for a new link." : "Connection failed · " + e.message);
     });
     p.on("connection", (c) => {
       if (!host || conn || peer !== p) {
@@ -625,7 +646,7 @@ if (isGuest || preview) {
     state.arm();
     status("Preview · move the pad to build simulated arousal.");
     render(current());
-  } else if (/^[a-f0-9-]{36}$/i.test(inviteId)) {
+  } else if (shortCode || /^[a-f0-9-]{36}$/i.test(inviteId)) {
     status("Connecting to host…");
     startPeer(false);
   } else status("This invite is invalid. Ask for a fresh link.");
