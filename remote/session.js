@@ -1,9 +1,12 @@
+import { samplePattern } from "../solo2/patterns.js";
+
 export const toys = {
   opossum: "Opossum",
   lush: "Lovense Lush Mini",
   vacuglide: "VacuGlide 2.0",
 };
-export const modes = ["Together", "Alternate", "Chase", "A only", "B only"];
+const recipes = { Echo: "echo", Heartbeat: "heartbeat-drone", Tide: "tide" };
+export const modes = ["Chase", "Alternate", "Together", ...Object.keys(recipes)];
 const bound = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
 export class Session {
   constructor() {
@@ -86,6 +89,8 @@ export class Session {
       let mix = (1 + Math.cos(phase * Math.PI)) / 2;
       return [v * mix, v * (1 - mix)];
     }
-    return [this.mode === "B only" ? 0 : v, this.mode === "A only" ? 0 : v];
+    if (this.mode === "Together") return [v, v];
+    const { a, b } = samplePattern(toy, recipes[this.mode], (now - this.cycleStart) / 1000);
+    return [v * a / 100, v * b / 100];
   }
 }

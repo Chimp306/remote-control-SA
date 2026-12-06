@@ -1,4 +1,4 @@
-import { Session, toys, modes } from "./session.js";
+import { Session, toys, modes } from "./session.js?v=patterns-1";
 import { DeviceManager } from "../solo2/devices.js";
 const $ = (id) => document.getElementById(id),
   clock = () => performance.now();
@@ -31,6 +31,8 @@ let pointer = null,
   lastY = 0,
   previousMotion = 0;
 const powerLimits = { opossum: 100, lush: 100, vacuglide: 100 };
+for (const pattern of modes) $("mode").add(new Option(pattern, pattern));
+$("mode").value = "Chase";
 const state = new Session(),
   keys = ["Zero", "Base", "Half", "Full"];
 const status = (s) => {

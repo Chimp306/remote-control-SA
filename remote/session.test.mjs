@@ -62,3 +62,23 @@ test("Opossum drives independent channels in alternate and chase modes", () => {
   const [a, b] = s.channels(900, "opossum");
   assert.ok(Math.abs(a - 40) < 0.01 && Math.abs(b - 40) < 0.01);
 });
+
+test("six distinct Opossum patterns stay within the held level and release to zero", () => {
+  const traces = new Set();
+  for (const mode of ["Chase", "Alternate", "Together", "Echo", "Heartbeat", "Tide"]) {
+    const session = new Session();
+    session.arm();
+    const samples = [];
+    for (let t = 0; t <= 12000; t += 100) {
+      input(session, t, { mode, level: 45 });
+      const pair = session.channels(t, "opossum");
+      assert.ok(pair.every(value => value >= 0 && value <= 45));
+      samples.push(pair.map(Math.round));
+    }
+    assert.equal(session.mode, mode);
+    traces.add(JSON.stringify(samples));
+    input(session, 12100, { mode, level: 0 });
+    assert.deepEqual(session.channels(12100, "opossum"), [0, 0]);
+  }
+  assert.equal(traces.size, 6);
+});
