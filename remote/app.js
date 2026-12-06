@@ -271,10 +271,9 @@ function drawChannels(s) {
 let lastReward = 0;
 const reward = $("reward");
 $("rewardClose").onclick = () => reward.close();
+$("rewardStop").hidden = isGuest || preview;
 $("rewardStop").onclick = () => {
-  reward.close();
-  if (isGuest || owner === "self" || preview) $("guestStop").click();
-  else halt("Stopped by host.");
+  if (!isGuest && !preview) halt("Stopped by host.");
 };
 function updateReward({edges, rest, seconds, armed}) {
   const newEdge = edges !== lastReward;
@@ -316,10 +315,6 @@ function render(s) {
 }
 function receive(d, source) {
   if (!d || typeof d !== "object") return;
-  if (d.type === "stop") {
-    if (owner === source) halt("Session stopped.");
-    return;
-  }
   if (
     source === "remote" &&
     d.type === "heartbeat" &&
@@ -389,10 +384,20 @@ function closeRoom(message) {
 function wire(c, host) {
   conn = c;
   let opened = false;
-  const timeout = setTimeout(() => {
-    if (conn === c && !opened)
-      closeRoom("Connection timed out. Create a fresh invite and try again.");
-  }, 20000);
+  function lost() {
+    clearTimeout(timeout);
+    if (conn !== c) return;
+    if (!host || !peer?.open) {
+      closeRoom("Connection closed. Reopen the invite to reconnect.");
+      return;
+    }
+    conn = null;
+    c.close();
+    if (owner === "remote") halt("Guest disconnected. Output paused.");
+    net("Invite open · waiting for guest to reconnect");
+    updateSetup();
+  }
+  const timeout = setTimeout(() => { if (!opened) lost(); }, 20000);
   c.on("open", () => {
     if (conn !== c) return;
     opened = true;
@@ -418,11 +423,6 @@ function wire(c, host) {
       );
     }
   });
-  const lost = () => {
-    clearTimeout(timeout);
-    if (conn === c)
-      closeRoom("Guest link closed. Create a new invite to reconnect.");
-  };
   c.on("error", lost);
   c.on("close", lost);
 }
@@ -627,14 +627,6 @@ $("powerForm").onsubmit = (event) => {
 
 $("rewardMinus").onclick = $("minus").onclick = () => action({ type: "time", delta: -1 });
 $("rewardPlus").onclick = $("plus").onclick = () => action({ type: "time", delta: 1 });
-$("guestStop").onclick = () => {
-  release();
-  action({ type: "stop" });
-  if (preview) {
-    status("Preview stopped. Reload to try again.");
-    render(current());
-  }
-};
 $("invite").onclick = () => {
   if (state.armed) halt("Local test ended.");
   Object.assign(state, new Session());
@@ -736,8 +728,7 @@ if (isGuest || preview) {
 }
 function leave() {
   release();
-  if (isGuest) action({ type: "stop" });
-  else if (state.armed) halt("Control stopped when the page lost visibility.");
+  if (!isGuest && state.armed) halt("Control stopped when the page lost visibility.");
 }
 document.addEventListener("visibilitychange", () => {
   if (document.hidden && !preview) leave();
@@ -746,8 +737,7 @@ window.addEventListener("pagehide", leave);
 document.addEventListener("keydown", (e) => {
   if (e.key === "Escape") {
     release();
-    if (isGuest) action({ type: "stop" });
-    else halt("Stopped.");
+    if (!isGuest && !preview) halt("Stopped.");
   }
 });
 setInterval(tick, 100);
