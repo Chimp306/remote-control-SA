@@ -58,11 +58,24 @@ const dev = new DeviceManager({
   },
   onFault: (m) => halt(m),
 });
+function paintPad(sample) {
+  const touching = pointer !== null || keyDown;
+  $("pad").classList.toggle("contact", touching);
+  const active = touching && sample?.armed && !sample.held;
+  const a = active ? Math.round(sample.a) : 0;
+  const b = active ? Math.round(sample.b) : 0;
+  $("powerFill").style.height = Math.max(a, b) + "%";
+  $("padTitle").textContent = touching ? "Touch active" :
+    $("input").value === "motion" ? "Move up and down" : "Touch to set power";
+  $("padHint").textContent = !touching ? "Idle · 0% power" :
+    sample?.toy === "opossum" ? "Power · A " + a + "% / B " + b + "%" : "Power · " + a + "%";
+}
 function clearTouch() {
   level = 0;
   pointer = null;
   keyDown = false;
   previousMotion = 0;
+  paintPad(null);
   $("setPower").value = "0";
   $("setValue").value = "0%";
 }
@@ -311,7 +324,7 @@ function render(s) {
     ? (s.rest ? "Cooldown · " + s.rest + "s" : "Waiting for the bar to settle")
     : (s.armed ? "" : "Waiting for the host to enable control.");
   $("powerForm").querySelector("button").disabled = $("pad").disabled = $("setPower").disabled = !s.armed || s.held;
-  $("marker").style.bottom = pos * 98 + "%";
+  paintPad(s);
 }
 function receive(d, source) {
   if (!d || typeof d !== "object") return;
@@ -567,6 +580,7 @@ $("pad").onpointerdown = (e) => {
   if (pointer !== null || !snapshot?.armed) return;
   e.preventDefault();
   pointer = e.pointerId;
+  paintPad(null);
   e.currentTarget.setPointerCapture(pointer);
   pos = lastY = position(e);
   lastMove = clock();
@@ -609,11 +623,7 @@ $("input").onchange = () => {
   const fixed = $("input").value === "float";
   $("pad").hidden = fixed;
   $("fixedPower").hidden = !fixed;
-  const slider = $("input").value === "slider";
-  $("padTitle").textContent = slider ? "Hold a level" : "Move up and down";
-  $("padHint").textContent = slider
-    ? "Higher is stronger · lift to stop"
-    : "Speed follows your finger · lift to stop";
+  paintPad(null);
 };
 $("powerForm").onsubmit = (event) => {
   event.preventDefault();
@@ -710,6 +720,8 @@ try {
 $("cutoff").value = cutoff;
 updateSetup();
 if (isGuest || preview) {
+  $("input").querySelector('option[value="float"]').remove();
+  $("input").value = "slider";
   $("host").hidden = true;
   $("guest").hidden = false;
   $("pad").disabled = true;

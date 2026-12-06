@@ -115,8 +115,8 @@
           <div class="pair">
             <label
               >Input<select id="input">
+                <option value="slider" selected>Hold slider</option>
                 <option value="motion">Motion pad</option>
-                <option value="slider">Hold slider</option>
                 <option value="float">Set &amp; hold</option>
               </select></label
             ><label id="modeField"
@@ -137,10 +137,10 @@
             </svg>
             <div class="channelKey"><span>Channel A <output id="levelA">0%</output></span><span>Channel B <output id="levelB">0%</output></span></div>
           </figure>
-          <button id="pad" aria-label="Motion control pad">
-            <span id="padTitle">Move up and down</span
-            ><small id="padHint">Speed follows your finger · lift to stop</small
-            ><i id="marker"></i>
+          <button id="pad" aria-label="Power control pad">
+            <span id="padTitle">Touch to set power</span
+            ><small id="padHint">Idle · 0% power</small
+            ><i id="powerFill" aria-hidden="true"></i>
           </button>
           <div id="fixedPower" hidden>
             <form id="powerForm" class="percentForm">
