@@ -62,13 +62,19 @@ function paintPad(sample) {
   const touching = pointer !== null || keyDown;
   $("pad").classList.toggle("contact", touching);
   const active = touching && sample?.armed && !sample.held;
-  const a = active ? Math.round(sample.a) : 0;
-  const b = active ? Math.round(sample.b) : 0;
-  $("powerFill").style.height = Math.max(a, b) + "%";
+  let power = 0;
+  if (active) {
+    // Chase divides one power setting between A and B over its cycle.
+    const strength = sample.toy === "opossum" && sample.mode === "Chase"
+      ? sample.a + sample.b : Math.max(sample.a, sample.b);
+    const ceiling = briefTestUntil ? powerLimits[toy] * 0.1 : 100;
+    power = Math.round(Math.min(ceiling, strength));
+  }
+  $("powerFill").style.height = power + "%";
   $("padTitle").textContent = touching ? "Touch active" :
     $("input").value === "motion" ? "Move up and down" : "Touch to set power";
   $("padHint").textContent = !touching ? "Idle · 0% power" :
-    sample?.toy === "opossum" ? "Power · A " + a + "% / B " + b + "%" : "Power · " + a + "%";
+    "Power · " + power + "%";
 }
 function clearTouch() {
   level = 0;
