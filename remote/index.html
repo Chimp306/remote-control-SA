@@ -72,8 +72,11 @@
               <button id="arm">Enable guest</button
               ><button class="stop" id="stop">Stop</button>
             </div>
-            <label for="maxPower">Max toy power <output id="maxValue">100%</output></label>
-            <input id="maxPower" type="range" min="0" max="100" value="100">
+            <form id="limitForm" class="percentForm">
+              <label for="maxPower">Max toy power</label>
+              <div><input id="maxPower" type="number" inputmode="numeric" min="0" max="100" step="1" required value="100"><span>%</span><button type="submit">Apply</button></div>
+              <small>Active: <output id="maxValue">100%</output></small>
+            </form>
             <small>Share of the selected toy’s power range.</small>
             <h3>Guest activity</h3>
             <p id="activity">Idle</p>
@@ -140,9 +143,12 @@
             ><i id="marker"></i>
           </button>
           <div id="fixedPower" hidden>
-            <label for="setPower">Set power <output id="setValue">0%</output></label>
-            <input type="range" id="setPower" min="0" max="100" value="0" disabled>
-            <small>Lift to leave the power set. Each edge resets it to zero.</small>
+            <form id="powerForm" class="percentForm">
+              <label for="setPower">Set &amp; hold power</label>
+              <div><input id="setPower" type="number" inputmode="numeric" min="0" max="100" step="1" required value="0" disabled><span>%</span><button type="submit" disabled>Apply</button></div>
+              <small>Active: <output id="setValue">0%</output></small>
+            </form>
+            <small>Power holds until you change it. Each edge resets it to zero.</small>
           </div>
           <div class="line">
             <span>Edge cooldown</span>
@@ -157,9 +163,12 @@
         </div>
       </section>
     </main>
-    <aside id="reward" hidden role="status" aria-live="polite" aria-atomic="true">
+    <dialog id="reward" aria-labelledby="rewardCount">
       <span class="rewardStar" aria-hidden="true">✦</span>
       <strong id="rewardCount"></strong>
-    </aside>
+      <label for="rewardTease">Tease meter</label>
+      <progress class="tease" id="rewardTease" max="1" value="0"></progress>
+      <div class="pair"><button autofocus id="rewardClose">Close</button><button class="stop" id="rewardStop">Stop session</button></div>
+    </dialog>
   </body>
 </html>

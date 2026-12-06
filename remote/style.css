@@ -255,12 +255,15 @@ input {
 .channelKey span::before { content:""; display:inline-block; width:.85rem; vertical-align:middle; margin-right:.3rem; border-top:2px solid }
 .channelKey span:last-child::before { border-top-style:dashed }
 
-#maxPower {height:2.5rem;padding:0;accent-color:var(--mint)}
-#reward {position:fixed;z-index:10;top:clamp(1rem,18vh,9rem);left:50%;transform:translateX(-50%);width:min(22rem,85vw);box-sizing:border-box;padding:1.2rem;text-align:center;pointer-events:none;border-radius:1.6rem;border:1px solid #edcc83;background:radial-gradient(ellipse at top,#4e5235,#19332a 78%);box-shadow:0 .8rem 3rem #0009,0 0 2rem #eac78433}
+.percentForm div {display:flex;align-items:center;gap:.5rem}
+.percentForm input[type=number] {width:5.5rem;height:auto;padding:.6rem;margin:0;font-size:1.2rem}
+.percentForm small {display:block;margin-top:.35rem}
+#reward {color:inherit;width:min(23rem,90vw);max-height:85vh;overflow:auto;box-sizing:border-box;padding:1.5rem;text-align:center;border-radius:1.6rem;border:1px solid #edcc83;background:radial-gradient(ellipse at top,#4e5235,#19332a 78%);box-shadow:0 .8rem 3rem #0009}
+#reward::backdrop {background:#06100dd9}
 #reward strong {display:block;font:normal clamp(2.6rem,10vw,4rem)/1.15 Georgia,serif;color:#fff5d6}
 .rewardStar {display:inline-block;position:relative;font-size:3.2rem;line-height:1;color:#ffda80;text-shadow:0 0 1rem #ffc36188}
 .rewardStar::before,.rewardStar::after {content:"✧";position:absolute;font-size:1.5rem;top:.2rem;left:-2.1rem}
 .rewardStar::after {left:auto;right:-2.1rem;top:1rem}
 @media(prefers-reduced-motion:no-preference){#reward {animation:rewardIn .32s ease-out}.rewardStar{animation:starIn .5s ease-out}}
-@keyframes rewardIn {from{opacity:0;transform:translate(-50%,-.6rem) scale(.88)}}
+@keyframes rewardIn {from{opacity:0;transform:translateY(-.6rem) scale(.88)}}
 @keyframes starIn {from{transform:scale(.65) rotate(-35deg)}}

@@ -77,6 +77,7 @@ function zero() {
   });
 }
 function halt(reason) {
+  if ($("reward").open) $("reward").close();
   state.stop();
   briefTestUntil = 0;
   owner = "";
@@ -115,7 +116,9 @@ function midpoint() {
     handlePressure();
   }
 }
-$("maxPower").oninput = () => {
+$("limitForm").onsubmit = (event) => {
+  event.preventDefault();
+  if (!$("maxPower").reportValidity()) return;
   const percent = $("maxPower").valueAsNumber;
   if (!Number.isFinite(percent)) return;
   powerLimits[toy] = Math.max(0, Math.min(100, percent));
@@ -123,7 +126,7 @@ $("maxPower").oninput = () => {
   if (!powerLimits[toy]) zero();
 };
 function updateSetup() {
-  $("maxPower").value = powerLimits[toy];
+  if (document.activeElement !== $("maxPower")) $("maxPower").value = powerLimits[toy];
   $("maxValue").value = powerLimits[toy] + "%";
   $("devices").textContent =
     toys[toy] +
@@ -267,15 +270,23 @@ function drawChannels(s) {
   }
 }
 let lastReward = 0;
-let rewardTimer;
+const reward = $("reward");
+$("rewardClose").onclick = () => reward.close();
+$("rewardStop").onclick = () => {
+  reward.close();
+  if (isGuest || owner === "self" || preview) $("guestStop").click();
+  else halt("Stopped by host.");
+};
 function updateReward(edges) {
   if (edges === lastReward) return;
   lastReward = edges;
-  clearTimeout(rewardTimer);
-  $("reward").hidden = !edges;
-  if (!edges) return;
+  if (!edges) {
+    if (reward.open) reward.close();
+    return;
+  }
   $("rewardCount").textContent = "Edge " + edges;
-  rewardTimer = setTimeout(() => { $("reward").hidden = true; }, 2300);
+  $("rewardTease").value = Math.min(1, edges / 100);
+  if (!reward.open) reward.showModal();
 }
 function render(s) {
   if (!s || !Object.hasOwn(toys, s.toy)) return;
@@ -294,7 +305,7 @@ function render(s) {
   $("message").textContent = s.held
     ? (s.rest ? "Cooldown · " + s.rest + "s" : "Waiting for the bar to settle")
     : (s.armed ? "" : "Waiting for the host to enable control.");
-  $("pad").disabled = $("setPower").disabled = !s.armed || s.held;
+  $("powerForm").querySelector("button").disabled = $("pad").disabled = $("setPower").disabled = !s.armed || s.held;
   $("marker").style.bottom = pos * 98 + "%";
 }
 function receive(d, source) {
@@ -603,14 +614,16 @@ $("input").onchange = () => {
     ? "Higher is stronger · lift to stop"
     : "Speed follows your finger · lift to stop";
 };
-$("setPower").oninput = () => {
+$("powerForm").onsubmit = (event) => {
+  event.preventDefault();
+  if (!$("setPower").reportValidity()) return;
   if ($("input").value !== "float" || !snapshot?.armed || snapshot.held) return;
   level = $("setPower").valueAsNumber;
   pos = level / 100;
   $("setValue").value = level + "%";
   sendTouch();
 };
-$("setPower").onpointercancel = release;
+
 $("minus").onclick = () => action({ type: "time", delta: -3 });
 $("plus").onclick = () => action({ type: "time", delta: 3 });
 $("guestStop").onclick = () => {
