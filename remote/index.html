@@ -134,9 +134,18 @@
               ><button id="plus" aria-label="Extend cooldown">+</button>
             </div>
           </div>
+          <button id="previewEdge" hidden>Preview next edge</button>
           <button id="guestStop" class="stop">Stop session</button>
         </div>
       </section>
     </main>
+    <aside id="reaction" hidden aria-label="Edge reaction">
+      <button id="dismissReaction" aria-label="Dismiss edge reaction">×</button>
+      <div role="status" aria-live="polite" aria-atomic="true">
+        <span id="reactionFace" aria-hidden="true"></span>
+        <strong id="reactionCount"></strong>
+        <p id="reactionLine"></p>
+      </div>
+    </aside>
   </body>
 </html>

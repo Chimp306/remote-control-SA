@@ -74,6 +74,7 @@ function zero() {
   });
 }
 function halt(reason) {
+  hideReaction();
   state.stop();
   briefTestUntil = 0;
   owner = "";
@@ -216,8 +217,39 @@ function current() {
     b,
   };
 }
+let shownEdges = 0;
+let reactionTimer;
+const faces = ["😏", "🙂", "😊", "😉", "😁", "😈", "👿"];
+function hideReaction() {
+  clearTimeout(reactionTimer);
+  $("reaction").hidden = true;
+}
+function showEdge(s) {
+  if (s.edges === shownEdges) return;
+  shownEdges = s.edges;
+  hideReaction();
+  if (!s.edges || !s.message) return;
+  const stage = [3, 6, 10, 15, 20, 26].filter(n => s.edges >= n).length;
+  $("reactionFace").textContent = faces[stage];
+  $("reactionCount").textContent = "Edge " + s.edges;
+  $("reactionLine").textContent = s.message;
+  $("reaction").hidden = false;
+  reactionTimer = setTimeout(hideReaction, 4300);
+}
+$("dismissReaction").onclick = hideReaction;
+$("previewEdge").hidden = !preview;
+$("previewEdge").onclick = () => {
+  if (!preview || !state.armed) return;
+  // Advance only the simulated recovery and pressure signal.
+  state.pressure(0, cutoff, Math.max(clock(), state.until));
+  pressure = cutoff;
+  handlePressure();
+  render(current());
+};
+
 function render(s) {
   if (!s || !Object.hasOwn(toys, s.toy)) return;
+  showEdge(s);
   if (snapshot?.epoch !== s.epoch || !s.armed || s.held) clearTouch();
   snapshot = s;
   lastSnapshot = clock();
@@ -441,6 +473,7 @@ function tick() {
           : "Session paused after a signal gap. Enable control again when ready.",
       );
     const s = current();
+    showEdge(s);
     if (!preview && state.armed) {
       if (s.a || s.b) {
         activeOutput = true;
