@@ -35,7 +35,8 @@ export class Session {
     this.resetInput();
   }
   cooldown(seconds) {
-    let next = bound(seconds, 3, 90);
+    if (!Number.isFinite(seconds)) return;
+    const next = bound(Math.round(seconds), 10, 90);
     if (this.until) this.until += (next - this.seconds) * 1000;
     this.seconds = next;
   }

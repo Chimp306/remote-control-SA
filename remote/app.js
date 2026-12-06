@@ -22,7 +22,6 @@ let briefTestUntil = 0;
 let calibration = {},
   cutoff = 20.5,
   lastReply = 0,
-  lastRequest = -Infinity,
   stopFailure = false;
 let pointer = null,
   keyDown = false,
@@ -277,13 +276,18 @@ $("rewardStop").onclick = () => {
   if (isGuest || owner === "self" || preview) $("guestStop").click();
   else halt("Stopped by host.");
 };
-function updateReward(edges) {
-  if (edges === lastReward) return;
+function updateReward({edges, rest, seconds, armed}) {
+  const newEdge = edges !== lastReward;
   lastReward = edges;
-  if (!edges) {
+  if (!edges || !armed || rest <= 0) {
     if (reward.open) reward.close();
     return;
   }
+  $("rewardTime").textContent = "Cooldown · " + rest + "s";
+  $("rewardAdjust").hidden = !(isGuest || preview || owner === "self");
+  $("rewardMinus").disabled = seconds <= 10;
+  $("rewardPlus").disabled = seconds >= 90;
+  if (!newEdge) return;
   $("rewardCount").textContent = "Edge " + edges;
   $("rewardTease").value = Math.min(1, edges / 100);
   if (!reward.open) reward.showModal();
@@ -292,7 +296,7 @@ function render(s) {
   if (!s || !Object.hasOwn(toys, s.toy)) return;
   if (s.toy === "opossum" && snapshot?.toy !== "opossum") $("mode").value = "Chase";
   drawChannels(s);
-  updateReward(s.edges);
+  updateReward(s);
   $("guestTease").value = Math.min(1, s.edges / 100);
   if (snapshot?.epoch !== s.epoch || !s.armed || s.held) clearTouch();
   snapshot = s;
@@ -301,6 +305,8 @@ function render(s) {
   $("edges").textContent = s.edges + (s.edges === 1 ? " edge" : " edges");
   $("bar").style.width = s.bar * 100 + "%";
   $("modeField").hidden = s.toy !== "opossum";
+  $("minus").disabled = !s.armed || s.seconds <= 10;
+  $("plus").disabled = !s.armed || s.seconds >= 90;
   $("seconds").textContent = s.seconds + "s";
   $("message").textContent = s.held
     ? (s.rest ? "Cooldown · " + s.rest + "s" : "Waiting for the bar to settle")
@@ -325,13 +331,8 @@ function receive(d, source) {
     return;
   }
   if (source !== owner || !state.armed) return;
-  if (
-    d.type === "time" &&
-    [-3, 3].includes(d.delta) &&
-    clock() - lastRequest > 180
-  ) {
+  if (d.type === "time" && [-1, 1].includes(d.delta)) {
     state.cooldown(state.seconds + d.delta);
-    lastRequest = clock();
     return;
   }
   if (d.type === "input") {
@@ -508,7 +509,7 @@ function tick() {
           : "Session paused after a signal gap. Enable control again when ready.",
       );
     const s = current();
-    updateReward(s.edges);
+    updateReward(s);
     $("hostTease").value = Math.min(1, s.edges / 100);
     if (!preview && state.armed) {
       if (s.a || s.b) {
@@ -624,8 +625,8 @@ $("powerForm").onsubmit = (event) => {
   sendTouch();
 };
 
-$("minus").onclick = () => action({ type: "time", delta: -3 });
-$("plus").onclick = () => action({ type: "time", delta: 3 });
+$("rewardMinus").onclick = $("minus").onclick = () => action({ type: "time", delta: -1 });
+$("rewardPlus").onclick = $("plus").onclick = () => action({ type: "time", delta: 1 });
 $("guestStop").onclick = () => {
   release();
   action({ type: "stop" });

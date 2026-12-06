@@ -168,6 +168,10 @@
       <strong id="rewardCount"></strong>
       <label for="rewardTease">Tease meter</label>
       <progress class="tease" id="rewardTease" max="1" value="0"></progress>
+      <div class="line"><span id="rewardTime"></span><div class="step" id="rewardAdjust" hidden>
+        <button id="rewardMinus" aria-label="Shorten cooldown by one second">−</button>
+        <button id="rewardPlus" aria-label="Extend cooldown by one second">+</button>
+      </div></div>
       <div class="pair"><button autofocus id="rewardClose">Close</button><button class="stop" id="rewardStop">Stop session</button></div>
     </dialog>
   </body>

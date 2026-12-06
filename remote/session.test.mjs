@@ -36,14 +36,19 @@ test("edge zeroes both channels, holds while high and needs fresh input", () => 
   s.pressure(22, 22, 2);
   assert.equal(s.edges, 1);
   assert.deepEqual(s.channels(2, "opossum"), [0, 0]);
+  assert.equal(s.seconds, 15);
+  s.cooldown(16);
+  assert.equal(s.until, 16002);
   s.cooldown(3);
-  s.pressure(23, 22, 3003);
+  assert.equal(s.seconds, 10);
+  assert.equal(s.until, 10002);
+  s.pressure(23, 22, 10003);
   assert.equal(s.edges, 1);
   assert.ok(s.until);
-  s.pressure(20, 22, 3004);
+  s.pressure(20, 22, 10004);
   assert.equal(s.until, 0);
   assert.equal(s.level, 0);
-  s.pressure(22, 22, 3100);
+  s.pressure(22, 22, 10100);
   assert.equal(s.edges, 2);
 
 });
