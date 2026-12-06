@@ -9,7 +9,7 @@
     <title>Relay · CTMP</title>
     <link rel="stylesheet" href="./style.css" />
     <script defer src="./peerjs.min.js"></script>
-    <script type="module" src="./app.js?v=edge-clock-1"></script>
+    <script type="module" src="./app.js?v=receiver-demo-1"></script>
   </head>
   <body>
     <header>
@@ -55,8 +55,8 @@
             ><button class="plain" id="mid">Use half/full midpoint</button>
           </div>
           <div class="card">
-            <h2>Guest access</h2>
-            <p>
+            <h2 id="accessTitle">Guest access</h2>
+            <p id="inviteHint">
               Share a private link, then enable control when your guest arrives.
             </p>
             <button class="primary" id="invite">Create guest link</button>
@@ -93,6 +93,7 @@
                 >Guest preview</a
               >
             </div>
+            <a id="receiverDemoLink" href="?demo=receiver">Receiver simulation</a>
             <p class="meta">
               Toy test uses your connected devices. Guest preview simulates both
               devices.

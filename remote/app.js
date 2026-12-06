@@ -8,6 +8,7 @@ const inviteId = shortCode ? "ctmp-relay-" + inviteCode.toUpperCase() : inviteCo
   isGuest = Boolean(inviteId);
 const demo = new URLSearchParams(location.search).get("preview"),
   preview = Object.hasOwn(toys, demo) && !isGuest;
+const receiverDemo = !isGuest && !preview && new URLSearchParams(location.search).get("demo") === "receiver";
 let toy = preview ? demo : "opossum",
   owner = preview ? "preview" : "",
   peer = null,
@@ -117,6 +118,7 @@ function validCalibration() {
   );
 }
 function save() {
+  if (receiverDemo) return;
   try {
     localStorage.setItem(
       "relay.cal.v1",
@@ -151,7 +153,7 @@ function updateSetup() {
     "   /   Civet · " +
     dev.status("civet");
   $("preview").href = "?preview=" + toy;
-  $("tokenField").hidden = toy !== "vacuglide";
+  $("tokenField").hidden = receiverDemo || toy !== "vacuglide";
   for (const k of keys) {
     const b = $("cal" + k);
     if (b) {
@@ -164,7 +166,7 @@ function updateSetup() {
           : "Capture");
     }
   }
-  $("arm").disabled = !conn?.open || state.armed;
+  $("arm").disabled = !(receiverDemo || conn?.open) || state.armed;
   $("self").disabled = state.armed;
   $("toy").disabled = state.armed;
 }
@@ -201,7 +203,7 @@ function arm(source) {
     return status("Waiting for a fresh Civet reading.");
   if (pressure >= cutoff)
     return status("Let the Civet reading fall below cutoff before starting.");
-  if (source === "remote" && !conn?.open) return status("Waiting for a guest.");
+  if (source === "remote" && !receiverDemo && !conn?.open) return status("Waiting for a guest.");
   owner = source;
   state.arm();
   lastReply = clock();
@@ -211,7 +213,7 @@ function arm(source) {
   status(
     source === "self"
       ? "Local toy test enabled. Use the pad below."
-      : "Guest control enabled.",
+      : receiverDemo ? "Simulated guest playing · adjust your controls below." : "Guest control enabled.",
   );
   if (source === "self") $("guest").scrollIntoView({ behavior: "smooth" });
 }
@@ -495,6 +497,22 @@ function startPeer(host, attempt = 0) {
     closeRoom(e.message);
   }
 }
+function simulateGuest(now) {
+  const time = state.elapsed(now) / 1000;
+  const gesture = time % 8;
+  const strength = gesture < 2 ? 30 + 25 * gesture :
+    gesture < 5 ? 80 : gesture < 7 ? 80 - 25 * (gesture - 5) : 0;
+  const pattern = modes[Math.floor(time / 6) % modes.length];
+  if (state.armed && !state.until) {
+    receive({type:"input", epoch:state.epoch, stamp:now, level:strength,
+      position:strength / 100, mode:pattern}, "remote");
+  }
+  const output = current();
+  const dt = Math.min(0.25, Math.max(0, (now - lastTick) / 1000));
+  const applied = Math.max(output.a, output.b);
+  const rate = applied > 0 ? applied / 55 : -1.7;
+  dev.setFakePressure(Math.max(2, Math.min(22, pressure + dt * rate)));
+}
 function tick() {
   const now = clock();
   if (isGuest) {
@@ -503,6 +521,7 @@ function tick() {
       return;
     }
   } else {
+    if (receiverDemo) simulateGuest(now);
     if (preview) {
       if (state.armed) {
         pressure = Math.max(
@@ -519,7 +538,7 @@ function tick() {
       state.armed &&
       (now - lastTick > 550 ||
         (briefTestUntil ? now >= briefTestUntil : now - sensorTime > 1500) ||
-        (owner === "remote" && now - lastReply > 1600))
+        (owner === "remote" && !receiverDemo && now - lastReply > 1600))
     )
       halt(
         briefTestUntil
@@ -684,6 +703,7 @@ $("toy").onchange = async () => {
   updateSetup();
   try {
     await dev.disconnect(old);
+    if (receiverDemo) await dev.connect(toy);
   } catch (e) {
     status(e.message);
   }
@@ -717,7 +737,7 @@ for (const k of keys) {
   $("captures").append(b);
 }
 try {
-  const v = JSON.parse(localStorage.getItem("relay.cal.v1"));
+  const v = !receiverDemo && JSON.parse(localStorage.getItem("relay.cal.v1"));
   if (v?.calibration && Number.isFinite(v.cutoff)) {
     calibration = v.calibration;
     cutoff = v.cutoff;
@@ -743,6 +763,24 @@ if (isGuest || preview) {
     status("Connecting to host…");
     startPeer(false);
   } else status("This invite is invalid. Ask for a fresh link.");
+}
+if (receiverDemo) {
+  $("role").textContent = "Receiver simulation";
+  $("title").textContent = "Your simulated session";
+  $("accessTitle").textContent = "Simulated guest";
+  $("inviteHint").textContent = "A simulated guest moves the slider and changes patterns. You control the power limit and Civet cutoff.";
+  for (const id of ["invite", "connectToy", "connectCivet", "self", "receiverDemoLink"]) $(id).hidden = true;
+  $("invite").disabled = true;
+  calibration = {Zero: 0, Base: 2, Half: 8, Full: 18};
+  cutoff = 13;
+  $("cutoff").value = cutoff;
+  await dev.setTest(true);
+  await dev.connect(toy);
+  await dev.connect("civet");
+  dev.setFakePressure(2);
+  net("Simulated guest connected");
+  arm("remote");
+  $("accessTitle").scrollIntoView({block:"start"});
 }
 function leave() {
   release();
