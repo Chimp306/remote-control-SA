@@ -12,6 +12,8 @@ export class Session {
   constructor() {
     Object.assign(this, {
       armed: false,
+      playedMs: 0,
+      armedAt: null,
       level: 0,
       position: 0.5,
       mode: "Chase",
@@ -29,11 +31,17 @@ export class Session {
     this.epoch++;
     this.lastInput = -Infinity;
   }
-  arm() {
+  elapsed(now) {
+    return this.playedMs + (this.armedAt === null ? 0 : Math.max(0, now - this.armedAt));
+  }
+  arm(now = performance.now()) {
+    if (!this.armed) this.armedAt = now;
     this.armed = true;
     this.resetInput();
   }
-  stop() {
+  stop(now = performance.now()) {
+    this.playedMs = this.elapsed(now);
+    this.armedAt = null;
     this.armed = false;
     this.resetInput();
   }

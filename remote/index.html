@@ -9,7 +9,7 @@
     <title>Relay · CTMP</title>
     <link rel="stylesheet" href="./style.css" />
     <script defer src="./peerjs.min.js"></script>
-    <script type="module" src="./app.js?v=patterns-1"></script>
+    <script type="module" src="./app.js?v=edge-clock-1"></script>
   </head>
   <body>
     <header>
@@ -159,13 +159,9 @@
     <dialog id="reward" aria-labelledby="rewardCount">
       <span class="rewardStar" aria-hidden="true">✦</span>
       <strong id="rewardCount"></strong>
-      <label for="rewardTease">Tease meter</label>
-      <progress class="tease" id="rewardTease" max="1" value="0"></progress>
-      <div class="line"><span id="rewardTime"></span><div class="step" id="rewardAdjust" hidden>
-        <button id="rewardMinus" aria-label="Shorten cooldown by one second">−</button>
-        <button id="rewardPlus" aria-label="Extend cooldown by one second">+</button>
-      </div></div>
-      <div class="pair"><button autofocus id="rewardClose">Close</button><button class="stop" id="rewardStop" hidden>Stop session</button></div>
+      <div class="line"><span>Time played</span><b id="rewardPlayed">0:00</b></div>
+      <div class="line"><span>Cooldown remaining</span><b id="rewardTime">0s</b></div>
+      <button class="stop" id="rewardStop" hidden>Stop session</button>
     </dialog>
   </body>
 </html>

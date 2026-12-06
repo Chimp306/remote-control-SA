@@ -82,3 +82,14 @@ test("six distinct Opossum patterns stay within the held level and release to ze
   }
   assert.equal(traces.size, 6);
 });
+
+test("time played includes cooldown and excludes pauses between grants", () => {
+  const s = new Session();
+  s.arm(1000);
+  s.pressure(20, 15, 3000);
+  assert.equal(s.elapsed(8000), 7000);
+  s.stop(9000);
+  assert.equal(s.elapsed(16000), 8000);
+  s.arm(20000);
+  assert.equal(s.elapsed(21000), 9000);
+});

@@ -1,4 +1,4 @@
-import { Session, toys, modes } from "./session.js?v=patterns-1";
+import { Session, toys, modes } from "./session.js?v=edge-clock-1";
 import { DeviceManager } from "../solo2/devices.js";
 const $ = (id) => document.getElementById(id),
   clock = () => performance.now();
@@ -235,6 +235,7 @@ function current() {
     mode: state.mode,
     seconds: state.seconds,
     edges: state.edges,
+    played: Math.floor(state.elapsed(clock()) / 1000),
     rest: state.until
       ? Math.max(0, Math.ceil((state.until - clock()) / 1000))
       : 0,
@@ -289,25 +290,23 @@ function drawChannels(s) {
 }
 let lastReward = 0;
 const reward = $("reward");
-$("rewardClose").onclick = () => reward.close();
 $("rewardStop").hidden = isGuest || preview;
 $("rewardStop").onclick = () => {
   if (!isGuest && !preview) halt("Stopped by host.");
 };
-function updateReward({edges, rest, seconds, armed}) {
+function updateReward({edges, rest, played, armed}) {
   const newEdge = edges !== lastReward;
   lastReward = edges;
   if (!edges || !armed || rest <= 0) {
     if (reward.open) reward.close();
     return;
   }
-  $("rewardTime").textContent = "Cooldown · " + rest + "s";
-  $("rewardAdjust").hidden = !(isGuest || preview || owner === "self");
-  $("rewardMinus").disabled = seconds <= 10;
-  $("rewardPlus").disabled = seconds >= 90;
+  $("rewardTime").textContent = rest + "s";
+  $("rewardPlayed").textContent = Number.isFinite(played)
+    ? Math.floor(played / 60) + ":" + String(played % 60).padStart(2, "0")
+    : "—";
   if (!newEdge) return;
   $("rewardCount").textContent = "Edge " + edges;
-  $("rewardTease").value = Math.min(1, edges / 100);
   if (!reward.open) reward.showModal();
 }
 function render(s) {
@@ -642,8 +641,8 @@ $("powerForm").onsubmit = (event) => {
   sendTouch();
 };
 
-$("rewardMinus").onclick = $("minus").onclick = () => action({ type: "time", delta: -1 });
-$("rewardPlus").onclick = $("plus").onclick = () => action({ type: "time", delta: 1 });
+$("minus").onclick = () => action({ type: "time", delta: -1 });
+$("plus").onclick = () => action({ type: "time", delta: 1 });
 $("invite").onclick = () => {
   if (state.armed) halt("Local test ended.");
   Object.assign(state, new Session());
