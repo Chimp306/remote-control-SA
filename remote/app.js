@@ -63,6 +63,8 @@ function clearTouch() {
   pointer = null;
   keyDown = false;
   previousMotion = 0;
+  $("setPower").value = "0";
+  $("setValue").value = "0%";
 }
 function zero() {
   if (!activeOutput) return;
@@ -74,7 +76,6 @@ function zero() {
   });
 }
 function halt(reason) {
-  hideReaction();
   state.stop();
   briefTestUntil = 0;
   owner = "";
@@ -200,7 +201,6 @@ function current() {
     mode: state.mode,
     seconds: state.seconds,
     edges: state.edges,
-    message: state.message,
     rest: state.until
       ? Math.max(0, Math.ceil((state.until - clock()) / 1000))
       : 0,
@@ -217,26 +217,6 @@ function current() {
     b,
   };
 }
-let shownEdges = 0;
-let reactionTimer;
-const faces = ["😏", "🙂", "😊", "😉", "😁", "😈", "👿"];
-function hideReaction() {
-  clearTimeout(reactionTimer);
-  $("reaction").hidden = true;
-}
-function showEdge(s) {
-  if (s.edges === shownEdges) return;
-  shownEdges = s.edges;
-  hideReaction();
-  if (!s.edges || !s.message) return;
-  const stage = [3, 6, 10, 15, 20, 26].filter(n => s.edges >= n).length;
-  $("reactionFace").textContent = faces[stage];
-  $("reactionCount").textContent = "Edge " + s.edges;
-  $("reactionLine").textContent = s.message;
-  $("reaction").hidden = false;
-  reactionTimer = setTimeout(hideReaction, 4300);
-}
-$("dismissReaction").onclick = hideReaction;
 $("previewEdge").hidden = !preview;
 $("previewEdge").onclick = () => {
   if (!preview || !state.armed) return;
@@ -277,7 +257,7 @@ function render(s) {
   if (!s || !Object.hasOwn(toys, s.toy)) return;
   if (s.toy === "opossum" && snapshot?.toy !== "opossum") $("mode").value = "Chase";
   drawChannels(s);
-  showEdge(s);
+  $("guestTease").value = Math.min(1, s.edges / 100);
   if (snapshot?.epoch !== s.epoch || !s.armed || s.held) clearTouch();
   snapshot = s;
   lastSnapshot = clock();
@@ -286,21 +266,10 @@ function render(s) {
   $("bar").style.width = s.bar * 100 + "%";
   $("modeField").hidden = s.toy !== "opossum";
   $("seconds").textContent = s.seconds + "s";
-  $("message").textContent =
-    [
-      s.message,
-      s.held
-        ? s.rest
-          ? "Cooldown · " + s.rest + "s"
-          : "Waiting for the bar to settle"
-        : "",
-    ]
-      .filter(Boolean)
-      .join("  ·  ") ||
-    (s.armed
-      ? "Ready when you are."
-      : "Waiting for the host to enable control.");
-  $("pad").disabled = !s.armed || s.held;
+  $("message").textContent = s.held
+    ? (s.rest ? "Cooldown · " + s.rest + "s" : "Waiting for the bar to settle")
+    : (s.armed ? "" : "Waiting for the host to enable control.");
+  $("pad").disabled = $("setPower").disabled = !s.armed || s.held;
   $("marker").style.bottom = pos * 98 + "%";
 }
 function receive(d, source) {
@@ -372,6 +341,7 @@ function closeRoom(message) {
   $("invite").disabled = false;
   if (owner === "remote" || isGuest) halt(message);
   if (isGuest) {
+    $("setPower").disabled = true;
     snapshot = null;
     drawChannels(null);
     $("pad").disabled = true;
@@ -502,7 +472,7 @@ function tick() {
           : "Session paused after a signal gap. Enable control again when ready.",
       );
     const s = current();
-    showEdge(s);
+    $("hostTease").value = Math.min(1, s.edges / 100);
     if (!preview && state.armed) {
       if (s.a || s.b) {
         activeOutput = true;
@@ -536,7 +506,7 @@ function tick() {
             : "Control " + Math.round(s.a) + "%"
           : "Output stopped");
     $("hostEdge").textContent =
-      s.edges + " edges" + (s.message ? " · " + s.message : "");
+      s.edges + (s.edges === 1 ? " edge" : " edges");
     $("reading").textContent =
       now - sensorTime <= 1500
         ? "Live pressure · " + pressure.toFixed(2) + " kPa"
@@ -545,7 +515,7 @@ function tick() {
     if (conn?.open) send({ ...s, armed: s.armed && owner === "remote" });
   }
   lastTick = now;
-  if (pointer !== null || keyDown) {
+  if (pointer !== null || keyDown || ($("input").value === "float" && level > 0)) {
     if ($("input").value === "motion" && !keyDown && now - lastMove > 160)
       level = 0;
     sendTouch();
@@ -598,12 +568,23 @@ $("pad").onkeyup = release;
 $("pad").onblur = release;
 $("input").onchange = () => {
   release();
+  const fixed = $("input").value === "float";
+  $("pad").hidden = fixed;
+  $("fixedPower").hidden = !fixed;
   const slider = $("input").value === "slider";
   $("padTitle").textContent = slider ? "Hold a level" : "Move up and down";
   $("padHint").textContent = slider
     ? "Higher is stronger · lift to stop"
     : "Speed follows your finger · lift to stop";
 };
+$("setPower").oninput = () => {
+  if ($("input").value !== "float" || !snapshot?.armed || snapshot.held) return;
+  level = $("setPower").valueAsNumber;
+  pos = level / 100;
+  $("setValue").value = level + "%";
+  sendTouch();
+};
+$("setPower").onpointercancel = release;
 $("minus").onclick = () => action({ type: "time", delta: -3 });
 $("plus").onclick = () => action({ type: "time", delta: 3 });
 $("guestStop").onclick = () => {

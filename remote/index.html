@@ -75,7 +75,7 @@
             <h3>Guest activity</h3>
             <p id="activity">Idle</p>
             <div class="meter"><i id="hostBar"></i></div>
-            <p id="hostEdge" aria-live="polite"></p>
+            <p id="hostEdge" aria-live="polite"></p><label for="hostTease">Tease meter</label><progress class="tease" id="hostTease" max="1" value="0"></progress>
             <h3>Try the controls</h3>
             <div class="pair">
               <button id="self">Test my toy</button
@@ -102,6 +102,7 @@
           </div>
           <label>Arousal</label>
           <div class="meter"><i id="bar"></i></div>
+          <label for="guestTease">Tease meter</label><progress class="tease" id="guestTease" max="1" value="0"></progress>
           <p class="edge" id="message" aria-live="polite">
             Ready when you are.
           </p>
@@ -110,6 +111,7 @@
               >Input<select id="input">
                 <option value="motion">Motion pad</option>
                 <option value="slider">Hold slider</option>
+                <option value="float">Set &amp; hold</option>
               </select></label
             ><label id="modeField"
               >Channels<select id="mode">
@@ -134,6 +136,11 @@
             ><small id="padHint">Speed follows your finger · lift to stop</small
             ><i id="marker"></i>
           </button>
+          <div id="fixedPower" hidden>
+            <label for="setPower">Set power <output id="setValue">0%</output></label>
+            <input type="range" id="setPower" min="0" max="100" value="0" disabled>
+            <small>Lift to leave the power set. Each edge resets it to zero.</small>
+          </div>
           <div class="line">
             <span>Edge cooldown</span>
             <div class="step">
@@ -147,13 +154,5 @@
         </div>
       </section>
     </main>
-    <aside id="reaction" hidden aria-label="Edge reaction">
-      <button id="dismissReaction" aria-label="Dismiss edge reaction">×</button>
-      <div role="status" aria-live="polite" aria-atomic="true">
-        <span id="reactionFace" aria-hidden="true"></span>
-        <strong id="reactionCount"></strong>
-        <p id="reactionLine"></p>
-      </div>
-    </aside>
   </body>
 </html>
