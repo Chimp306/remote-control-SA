@@ -121,6 +121,14 @@
               </select></label
             >
           </div>
+          <figure id="channels" hidden>
+            <figcaption><strong>Channel levels</strong><span>Last 6 seconds</span></figcaption>
+            <svg viewBox="0 0 300 66" preserveAspectRatio="none" role="img" aria-label="Commanded strength over time, newest at the right">
+              <path class="grid" d="M0 3H300 M0 33H300 M0 63H300" />
+              <path id="traceA" /><path id="traceB" />
+            </svg>
+            <div class="channelKey"><span>Channel A <output id="levelA">0%</output></span><span>Channel B <output id="levelB">0%</output></span></div>
+          </figure>
           <button id="pad" aria-label="Motion control pad">
             <span id="padTitle">Move up and down</span
             ><small id="padHint">Speed follows your finger · lift to stop</small

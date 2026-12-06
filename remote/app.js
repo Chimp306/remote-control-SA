@@ -247,8 +247,36 @@ $("previewEdge").onclick = () => {
   render(current());
 };
 
+const channelHistory = [];
+function drawChannels(s) {
+  const visible = s?.toy === "opossum";
+  $("channels").hidden = !visible;
+  if (!visible) {
+    channelHistory.length = 0;
+    return;
+  }
+  const {stamp, a, b} = s;
+  if (![stamp, a, b].every(Number.isFinite)) return;
+  const last = channelHistory.at(-1);
+  if (last && stamp <= last.stamp) channelHistory.pop();
+  channelHistory.push({stamp, a, b});
+  while (channelHistory[0].stamp < stamp - 6000) channelHistory.shift();
+  for (const key of ["a", "b"]) {
+    const suffix = key.toUpperCase();
+    const path = channelHistory.map((point, i) => {
+      const x = 300 - (stamp - point.stamp) / 20;
+      const y = 63 - Math.max(0, Math.min(100, point[key])) * 0.6;
+      const move = i === 0 || point.stamp - channelHistory[i-1].stamp > 500;
+      return (move ? "M" : "L") + x.toFixed(1) + " " + y.toFixed(1);
+    }).join(" ");
+    $("trace" + suffix).setAttribute("d", path);
+    $("level" + suffix).value = Math.round(s[key]) + "%";
+  }
+}
 function render(s) {
   if (!s || !Object.hasOwn(toys, s.toy)) return;
+  if (s.toy === "opossum" && snapshot?.toy !== "opossum") $("mode").value = "Chase";
+  drawChannels(s);
   showEdge(s);
   if (snapshot?.epoch !== s.epoch || !s.armed || s.held) clearTouch();
   snapshot = s;
@@ -345,6 +373,7 @@ function closeRoom(message) {
   if (owner === "remote" || isGuest) halt(message);
   if (isGuest) {
     snapshot = null;
+    drawChannels(null);
     $("pad").disabled = true;
   }
   net(message);
