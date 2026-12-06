@@ -31,6 +31,7 @@ let pointer = null,
   lastMove = 0,
   lastY = 0,
   previousMotion = 0;
+const powerLimits = { opossum: 100, lush: 100, vacuglide: 100 };
 const state = new Session(),
   keys = ["Zero", "Base", "Half", "Full"];
 const status = (s) => {
@@ -114,7 +115,16 @@ function midpoint() {
     handlePressure();
   }
 }
+$("maxPower").oninput = () => {
+  const percent = $("maxPower").valueAsNumber;
+  if (!Number.isFinite(percent)) return;
+  powerLimits[toy] = Math.max(0, Math.min(100, percent));
+  $("maxValue").value = powerLimits[toy] + "%";
+  if (!powerLimits[toy]) zero();
+};
 function updateSetup() {
+  $("maxPower").value = powerLimits[toy];
+  $("maxValue").value = powerLimits[toy] + "%";
   $("devices").textContent =
     toys[toy] +
     " · " +
@@ -192,6 +202,9 @@ function current() {
     a = Math.min(a, 10);
     b = Math.min(b, 10);
   }
+  const scale = powerLimits[toy] / 100;
+  a *= scale;
+  b *= scale;
   return {
     type: "state",
     toy,
@@ -253,10 +266,22 @@ function drawChannels(s) {
     $("level" + suffix).value = Math.round(s[key]) + "%";
   }
 }
+let lastReward = 0;
+let rewardTimer;
+function updateReward(edges) {
+  if (edges === lastReward) return;
+  lastReward = edges;
+  clearTimeout(rewardTimer);
+  $("reward").hidden = !edges;
+  if (!edges) return;
+  $("rewardCount").textContent = "Edge " + edges;
+  rewardTimer = setTimeout(() => { $("reward").hidden = true; }, 2300);
+}
 function render(s) {
   if (!s || !Object.hasOwn(toys, s.toy)) return;
   if (s.toy === "opossum" && snapshot?.toy !== "opossum") $("mode").value = "Chase";
   drawChannels(s);
+  updateReward(s.edges);
   $("guestTease").value = Math.min(1, s.edges / 100);
   if (snapshot?.epoch !== s.epoch || !s.armed || s.held) clearTouch();
   snapshot = s;
@@ -472,6 +497,7 @@ function tick() {
           : "Session paused after a signal gap. Enable control again when ready.",
       );
     const s = current();
+    updateReward(s.edges);
     $("hostTease").value = Math.min(1, s.edges / 100);
     if (!preview && state.armed) {
       if (s.a || s.b) {
@@ -516,7 +542,7 @@ function tick() {
   }
   lastTick = now;
   if (pointer !== null || keyDown || ($("input").value === "float" && level > 0)) {
-    if ($("input").value === "motion" && !keyDown && now - lastMove > 160)
+    if ($("input").value === "motion" && !keyDown && pos < 1 && now - lastMove > 160)
       level = 0;
     sendTouch();
   }
@@ -532,7 +558,7 @@ $("pad").onpointerdown = (e) => {
   e.currentTarget.setPointerCapture(pointer);
   pos = lastY = position(e);
   lastMove = clock();
-  level = $("input").value === "slider" ? pos * 100 : 0;
+  level = pos === 1 ? 100 : $("input").value === "slider" ? pos * 100 : 0;
   sendTouch();
 };
 $("pad").onpointermove = (e) => {
@@ -541,7 +567,7 @@ $("pad").onpointermove = (e) => {
   let now = clock(),
     speed = (Math.abs(pos - lastY) * 65000) / Math.max(12, now - lastMove);
   previousMotion = 0.35 * previousMotion + 0.65 * Math.min(100, speed);
-  level = $("input").value === "slider" ? pos * 100 : previousMotion;
+  level = pos === 1 ? 100 : $("input").value === "slider" ? pos * 100 : previousMotion;
   lastY = pos;
   lastMove = now;
 };

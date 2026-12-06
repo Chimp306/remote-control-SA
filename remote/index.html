@@ -72,6 +72,9 @@
               <button id="arm">Enable guest</button
               ><button class="stop" id="stop">Stop</button>
             </div>
+            <label for="maxPower">Max toy power <output id="maxValue">100%</output></label>
+            <input id="maxPower" type="range" min="0" max="100" value="100">
+            <small>Share of the selected toy’s power range.</small>
             <h3>Guest activity</h3>
             <p id="activity">Idle</p>
             <div class="meter"><i id="hostBar"></i></div>
@@ -154,5 +157,9 @@
         </div>
       </section>
     </main>
+    <aside id="reward" hidden role="status" aria-live="polite" aria-atomic="true">
+      <span class="rewardStar" aria-hidden="true">✦</span>
+      <strong id="rewardCount"></strong>
+    </aside>
   </body>
 </html>
