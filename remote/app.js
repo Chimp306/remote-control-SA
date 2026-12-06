@@ -62,19 +62,15 @@ function paintPad(sample) {
   const touching = pointer !== null || keyDown;
   $("pad").classList.toggle("contact", touching);
   const active = touching && sample?.armed && !sample.held;
-  let power = 0;
-  if (active) {
-    // Chase divides one power setting between A and B over its cycle.
-    const strength = sample.toy === "opossum" && sample.mode === "Chase"
-      ? sample.a + sample.b : Math.max(sample.a, sample.b);
-    const ceiling = briefTestUntil ? powerLimits[toy] * 0.1 : 100;
-    power = Math.round(Math.min(ceiling, strength));
-  }
-  $("powerFill").style.height = power + "%";
+  // The input surface tracks the local gesture; channel samples belong to the graph.
+  const setting = active ? Math.round(level) : 0;
+  const limit = sample?.powerLimit ?? 100;
+  const power = Math.round(Math.min(setting, sample?.inputCeiling ?? 100) * limit / 100);
+  $("powerFill").style.height = setting + "%";
   $("padTitle").textContent = touching ? "Touch active" :
     $("input").value === "motion" ? "Move up and down" : "Touch to set power";
   $("padHint").textContent = !touching ? "Idle · 0% power" :
-    "Power · " + power + "%";
+    "Power setting · " + power + "%";
 }
 function clearTouch() {
   level = 0;
@@ -228,6 +224,8 @@ function current() {
   b *= scale;
   return {
     type: "state",
+    powerLimit: powerLimits[toy],
+    inputCeiling: briefTestUntil ? 10 : 100,
     toy,
     epoch: state.epoch,
     stamp: clock(),
@@ -586,11 +584,11 @@ $("pad").onpointerdown = (e) => {
   if (pointer !== null || !snapshot?.armed) return;
   e.preventDefault();
   pointer = e.pointerId;
-  paintPad(null);
   e.currentTarget.setPointerCapture(pointer);
   pos = lastY = position(e);
   lastMove = clock();
   level = pos === 1 ? 100 : $("input").value === "slider" ? pos * 100 : 0;
+  paintPad(snapshot);
   sendTouch();
 };
 $("pad").onpointermove = (e) => {
@@ -602,6 +600,7 @@ $("pad").onpointermove = (e) => {
   level = pos === 1 ? 100 : $("input").value === "slider" ? pos * 100 : previousMotion;
   lastY = pos;
   lastMove = now;
+  paintPad(snapshot);
 };
 for (const event of ["pointerup", "pointercancel", "lostpointercapture"])
   $("pad").addEventListener(event, (e) => {
