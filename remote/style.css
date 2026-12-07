@@ -265,3 +265,12 @@ input {
 @media(prefers-reduced-motion:no-preference){#reward {animation:rewardIn .32s ease-out}.rewardStar{animation:starIn .5s ease-out}}
 @keyframes rewardIn {from{opacity:0;transform:translateY(-.6rem) scale(.88)}}
 @keyframes starIn {from{transform:scale(.65) rotate(-35deg)}}
+
+.cutoffStep {display:flex;gap:.5rem;margin:.35rem 0}
+.cutoffStep input {margin:0;text-align:center;min-width:0}
+.cutoffStep button {min-width:3rem}
+#padMirror {margin:.6rem 0 1rem}
+#padMirror figcaption {display:flex;justify-content:space-between}
+#touchState {color:var(--mint)}
+.mirrorSurface {position:relative;height:8rem;margin-top:.4rem;border-radius:.8rem;border:1px solid #506a60;background:repeating-linear-gradient(0deg,transparent 0 24px,#44655477 25px 26px),#17382e;overflow:hidden}
+#fingerDot {position:absolute;width:1.15rem;height:1.15rem;background:#c0f7ca;border:2px solid #fff;border-radius:50%;box-shadow:0 0 0 .32rem #a5edb348;transform:translate(-50%,-50%);transition:left .09s linear,top .09s linear}

@@ -7,9 +7,9 @@
     <meta name="robots" content="noindex,nofollow" />
     <meta name="theme-color" content="#102723" />
     <title>Relay · CTMP</title>
-    <link rel="stylesheet" href="./style.css" />
+    <link rel="stylesheet" href="./style.css?v=touch-mirror-1" />
     <script defer src="./peerjs.min.js"></script>
-    <script type="module" src="./app.js?v=receiver-demo-1"></script>
+    <script type="module" src="./app.js?v=touch-mirror-1"></script>
   </head>
   <body>
     <header>
@@ -50,9 +50,7 @@
             </p>
             <div id="captures"></div>
             <p class="meta" id="reading">Waiting for Civet</p>
-            <label
-              >Cutoff (kPa)<input id="cutoff" type="number" step=".1" /></label
-            ><button class="plain" id="mid">Use half/full midpoint</button>
+
           </div>
           <div class="card">
             <h2 id="accessTitle">Guest access</h2>
@@ -78,7 +76,13 @@
               <small>Active: <output id="maxValue">100%</output></small>
             </form>
             <small>Share of the selected toy’s power range.</small>
+            <label for="cutoff">Civet edge cutoff (kPa)</label>
+            <div class="cutoffStep"><button id="cutLess" aria-label="Lower cutoff by 0.1 kPa">−</button><input id="cutoff" type="number" step=".1"><button id="cutMore" aria-label="Raise cutoff by 0.1 kPa">+</button></div>
+            <button class="plain" id="mid">Use half/full midpoint</button>
             <h3>Guest activity</h3>
+            <figure id="padMirror"><figcaption>Guest touch pad <span id="touchState">No touch</span></figcaption>
+              <div class="mirrorSurface"><i id="fingerDot" hidden></i></div>
+            </figure>
             <p id="activity">Idle</p>
             <div class="meter"><i id="hostBar"></i></div>
             <p id="hostEdge" aria-live="polite"></p><label for="hostTease">Tease meter</label><progress class="tease" id="hostTease" max="1" value="0"></progress>

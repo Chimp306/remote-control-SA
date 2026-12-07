@@ -16,6 +16,8 @@ export class Session {
       armedAt: null,
       level: 0,
       position: 0.5,
+      touchX: 0.5,
+      touching: false,
       mode: "Chase",
       edges: 0,
       seconds: 15,
@@ -28,6 +30,7 @@ export class Session {
   }
   resetInput() {
     this.level = 0;
+    this.touching = false;
     this.epoch++;
     this.lastInput = -Infinity;
   }
@@ -83,6 +86,8 @@ export class Session {
     if (this.level === 0 && d.level > 0) this.cycleStart = now;
     this.level = bound(d.level, 0, 100);
     this.position = bound(d.position, 0, 1);
+    this.touching = d.touching === true && Number.isFinite(d.touchX);
+    if (this.touching) this.touchX = bound(d.touchX, 0, 1);
     this.mode = d.mode;
     this.lastInput = now;
   }

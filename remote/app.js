@@ -1,4 +1,4 @@
-import { Session, toys, modes } from "./session.js?v=edge-clock-1";
+import { Session, toys, modes } from "./session.js?v=touch-mirror-1";
 import { DeviceManager } from "../solo2/devices.js";
 const $ = (id) => document.getElementById(id),
   clock = () => performance.now();
@@ -27,6 +27,7 @@ let calibration = {},
 let pointer = null,
   keyDown = false,
   pos = 0.5,
+  touchX = 0.5,
   level = 0,
   lastMove = 0,
   lastY = 0,
@@ -376,6 +377,8 @@ function sendTouch() {
     stamp: snapshot.stamp,
     mode: $("mode").value,
     position: pos,
+    touching: pointer !== null,
+    touchX,
     level,
   });
 }
@@ -505,6 +508,7 @@ function simulateGuest(now) {
   const pattern = modes[Math.floor(time / 6) % modes.length];
   if (state.armed && !state.until) {
     receive({type:"input", epoch:state.epoch, stamp:now, level:strength,
+      touching: gesture < 7, touchX: 0.5 + 0.28 * Math.sin(time * 0.6),
       position:strength / 100, mode:pattern}, "remote");
   }
   const output = current();
@@ -560,6 +564,14 @@ function tick() {
           .catch((e) => halt(e.message));
       } else zero();
     }
+    const contact = owner === "remote" && state.armed && !s.held &&
+      state.touching && now - state.lastInput <= 650;
+    $("fingerDot").hidden = !contact;
+    $("touchState").textContent = contact ? "Touching" : "No touch";
+    if (contact) {
+      $("fingerDot").style.left = state.touchX * 100 + "%";
+      $("fingerDot").style.top = (1 - state.position) * 100 + "%";
+    }
     $("hostBar").style.width = s.bar * 100 + "%";
     $("activity").textContent =
       (owner === "self"
@@ -598,6 +610,7 @@ function tick() {
 }
 function position(e) {
   let r = $("pad").getBoundingClientRect();
+  touchX = Math.max(0, Math.min(1, (e.clientX - r.left) / r.width));
   return Math.max(0, Math.min(1, 1 - (e.clientY - r.top) / r.height));
 }
 $("pad").onpointerdown = (e) => {
@@ -712,17 +725,26 @@ $("arm").onclick = () => arm("remote");
 $("self").onclick = () => arm("self");
 $("stop").onclick = () => halt("Stopped by host.");
 $("mid").onclick = midpoint;
-$("cutoff").onchange = () => {
-  const v = $("cutoff").valueAsNumber;
+function applyCutoff(v) {
   if (!Number.isFinite(v) || v <= calibration.Base || v > calibration.Full) {
     $("cutoff").value = cutoff;
     status("Choose a cutoff above Base and at or below Full.");
     return;
   }
   cutoff = v;
+  $("cutoff").value = v;
   save();
   handlePressure();
-};
+}
+$("cutoff").onchange = () => applyCutoff($("cutoff").valueAsNumber);
+function nudgeCutoff(step) {
+  let next = Number((cutoff + step).toFixed(2));
+  if (Number.isFinite(calibration.Full)) next = Math.min(next, calibration.Full);
+  if (Number.isFinite(calibration.Base)) next = Math.max(next, Number((calibration.Base + 0.01).toFixed(2)));
+  applyCutoff(next);
+}
+$("cutLess").onclick = () => nudgeCutoff(-0.1);
+$("cutMore").onclick = () => nudgeCutoff(0.1);
 for (const k of keys) {
   let b = document.createElement("button");
   b.id = "cal" + k;
