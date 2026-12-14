@@ -8,11 +8,19 @@
   <meta name="theme-color" content="#0f0b13">
   <title>Relay · CTMP</title>
   <link rel="stylesheet" href="../app/studio.css?v=14a">
-  <link rel="stylesheet" href="./style.css?v=14a">
+  <link rel="stylesheet" href="./style.css?v=touch-1">
+  <link rel="stylesheet" href="./touch.css?v=touch-1">
   <script defer src="./peerjs.min.js"></script>
-  <script type="module" src="./app.js?v=14a"></script>
+  <script type="module" src="./app.js?v=touch-1"></script>
 </head>
 <body>
+  <svg class="definitions" width="0" height="0" aria-hidden="true">
+    <symbol id="print" viewBox="0 0 60 68" fill="none" stroke="currentColor" stroke-linecap="round" stroke-width="2.3">
+      <path d="M12 10Q30-4 48 10M4 28C6 5 45-3 55 24M56 30Q57 39 54 52"/>
+      <path d="M3 35C3 47 1 46 1 46M8 48C14 39 4 20 25 15Q50 10 50 36Q50 51 45 59"/>
+      <path d="M12 54Q18 46 16 35C14 18 39 15 43 28Q48 49 37 64M18 59Q25 47 22 35C20 26 34 22 37 31Q41 51 29 65M25 59Q32 46 29 33M8 18L10 16"/>
+    </symbol>
+  </svg>
   <header class="mast">
     <div class="wrap topbar">
       <a class="brand" id="home" href="/"><i data-icon="brand"></i>CTMP</a>
@@ -43,7 +51,8 @@
                 <div class="axis" aria-hidden="true"><span>100</span><span>75</span><span>50</span><span>25</span><span>0</span></div>
                 <div class="glow" id="touchLevel"></div>
                 <div class="focus" id="hostFocus"><i data-icon="relay"></i><span id="hostCue">Waiting for a guest</span></div>
-                <i id="fingerDot" hidden></i>
+                <span class="pin" id="hostPin" hidden aria-hidden="true">♥</span>
+                <i id="fingerDot" hidden><svg class="print" aria-hidden="true"><use href="#print"/></svg></i>
               </div>
             </figure>
             <div class="stats">
@@ -52,9 +61,26 @@
               <div><span><i data-icon="target"></i>Live pressure</span><b id="kpa">—</b></div>
             </div>
           </div>
+          <section id="privatePanel" class="card" hidden aria-label="Private controls">
+            <div class="line"><h2>Vacuum</h2><span class="private"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 10h14v11H5zM8 10V7a4 4 0 0 1 8 0v3"/></svg>Only you</span></div>
+            <div class="pair airButtons">
+              <button id="seal" aria-pressed="false"><span class="airSymbol">−</span><span>Hold to seal<small>Stroke −</small></span></button>
+              <button id="vent" aria-pressed="false"><span class="airSymbol">+</span><span>Let air in<small>Stroke +</small></span></button>
+            </div>
+            <p id="airStatus" class="meta" role="status">Connect VacuGlide to use the valves.</p>
+            <div id="reactions" class="divider">
+              <div class="line"><h3>Quick feedback</h3><small id="cueStatus" role="status"></small></div>
+              <div class="reactionButtons">
+                <button data-cue="perfect"><i data-icon="heart"></i>Perfect</button>
+                <button data-cue="slower"><i data-icon="silk"></i>Slower</button>
+                <button data-cue="close"><i data-icon="shine"></i>Close</button>
+                <button data-cue="pause"><i data-icon="pause"></i>Pause</button>
+              </div>
+            </div>
+          </section>
           <div class="card panel stack meters">
             <div class="line"><h2>Live activity</h2><p class="meta" id="activity">Output stopped</p></div>
-            <div><div class="line"><label>Arousal</label><i data-icon="heart"></i></div><div class="meter"><i id="hostBar"></i></div></div>
+            <div id="hostSignal"><div class="line"><label>Arousal</label><i data-icon="heart"></i></div><div class="meter"><i id="hostBar"></i></div></div>
             <div><label for="hostTease">Tease meter</label><progress class="tease" id="hostTease" max="1" value="0"></progress></div>
           </div>
         </div>
@@ -70,9 +96,9 @@
           <div class="divider stack">
             <div class="line"><h2>Host controls</h2><button id="devices" class="plain">Set up devices</button></div>
             <form id="limitForm">
-              <div class="line"><label for="maxPower">Max toy power</label><strong><output id="maxValue">100%</output></strong></div>
+              <div class="line"><label id="limitLabel" for="maxPower">Max toy power</label><strong><output id="maxValue">100%</output></strong></div>
               <input type="range" min="0" max="100" value="100" id="limitRange" aria-label="Adjust power limit">
-              <div class="line"><small>Share of the toy’s range</small><div class="cluster percent"><input id="maxPower" type="number" inputmode="numeric" min="0" max="100" step="1" required value="100"><span>%</span><button type="submit">Apply</button></div></div>
+              <div class="line"><small id="rangeInfo">Share of the toy’s range</small><div class="cluster percent"><input id="maxPower" type="number" inputmode="numeric" min="0" max="100" step="1" required value="100"><span>%</span><button type="submit">Apply</button></div></div>
             </form>
             <div>
               <div class="line">
@@ -82,6 +108,7 @@
               <button class="plain" id="mid">Use half/full midpoint</button>
             </div>
           </div>
+          <button class="plain" id="hostRecap" hidden>View session summary</button>
           <div class="actionbar" id="hostActions"><button id="arm" class="primary"><i data-icon="power"></i><span id="armLabel">Enable guest</span></button><button class="stop" id="stop"><i data-icon="stop"></i>Stop</button></div>
         </section>
       </div>
@@ -93,13 +120,18 @@
             <h2 class="cluster"><i data-icon="wave"></i><span id="guestToy">Controller</span></h2>
             <span class="chip"><i class="dot" id="padDot"></i><span id="padStatus">Waiting</span></span>
           </div>
+          <div id="cueBanner" class="cueBanner" role="status" hidden><i data-icon="heart"></i><span id="cueText"></span></div>
           <button id="pad" class="art" disabled aria-label="Power control pad">
             <canvas id="padArt" aria-hidden="true"></canvas>
             <span class="axis" aria-hidden="true"><span>100</span><span>75</span><span>50</span><span>25</span><span>0</span></span>
             <i id="powerFill" class="glow" aria-hidden="true"></i>
-            <span class="focus"><i data-icon="hand"></i><span id="padTitle">Touch to set power</span><small id="padHint">Idle · 0% power</small></span>
-            <i id="myFinger" hidden></i>
+            <span class="touchScale" aria-hidden="true"><i id="paceFill"></i><b id="paceMark" hidden>♥</b></span>
+            <span class="bloom" aria-hidden="true"></span>
+            <span class="focus"><i data-icon="hand"></i><i class="print" aria-hidden="true"><svg><use href="#print"/></svg></i><span id="padTitle">Touch to set power</span><small id="padHint">Idle · 0% power</small></span>
+            <span class="pin" id="guestPin" hidden aria-hidden="true">♥</span>
+            <i id="myFinger" hidden><svg class="print" aria-hidden="true"><use href="#print"/></svg></i>
           </button>
+          <div id="touchFooter" hidden class="line"><span class="cluster"><i data-icon="hand"></i><span id="touchTip">Lift to stop</span></span><span id="paceLabel">No contact</span></div>
           <div id="fixedPower" class="panel stack" hidden>
             <form id="powerForm" class="stack">
               <label for="setPower">Set &amp; hold power</label>
@@ -108,15 +140,23 @@
             </form>
             <small>Power holds until you change it. Each edge resets it to zero.</small>
           </div>
-          <div class="pair choices">
+          <div class="pair choices" id="choices">
             <label>Input<select id="input"><option value="slider">Hold slider</option><option value="motion">Motion pad</option><option value="float">Set &amp; hold</option></select></label>
             <label id="modeField">Patterns<select id="mode"></select></label>
           </div>
         </div>
         <div class="card panel stack feedback">
           <div class="line"><h2>Live response</h2><span class="cluster"><i data-icon="time"></i><span id="played">00:00</span></span></div>
-          <div><div class="line"><label>Arousal</label><i data-icon="heart"></i></div><div class="meter"><i id="bar"></i></div></div>
+          <div id="guestSignal"><div class="line"><label>Arousal</label><span class="cluster"><span id="trend" hidden></span><i data-icon="heart"></i></span></div><div class="meter"><i id="bar"></i></div></div>
           <div><div class="line"><label for="guestTease">Tease meter</label><strong id="edges">0 edges</strong></div><progress class="tease" id="guestTease" max="1" value="0"></progress></div>
+          <figure id="responsePlot" class="divider" hidden>
+            <figcaption class="line"><span>Your touch &amp; response</span><small>Last 30s</small></figcaption>
+            <svg class="graph" viewBox="0 0 300 76" preserveAspectRatio="none" role="img" aria-label="Touch speed and Civet response over 30 seconds">
+              <path d="M0 4H300 M0 38H300 M0 72H300" class="grid"/>
+              <path id="touchTrace" class="speedPath"/><path id="civetTrace" class="signalPath"/>
+            </svg>
+            <div class="channelKey cluster"><span>Civet response</span><span>Your pace</span></div>
+          </figure>
           <figure id="channels" class="divider" hidden>
             <figcaption class="line"><span>Channel levels</span><small>Last 6 seconds</small></figcaption>
             <svg viewBox="0 0 300 66" preserveAspectRatio="none" role="img" aria-label="Commanded strength over time, newest at the right">
@@ -126,11 +166,29 @@
           </figure>
           <div class="line divider"><span>Edge cooldown</span><div class="step"><button id="minus" aria-label="Shorten cooldown">−</button><output id="seconds">15s</output><button id="plus" aria-label="Extend cooldown">+</button></div></div>
           <p id="message" class="meta" aria-live="polite">Waiting for the host to enable control.</p>
+          <button id="guestRecap" class="plain" hidden>View session summary</button>
           <button id="previewEdge" hidden><i data-icon="shine"></i>Preview next edge</button>
           <button class="stop" id="guestStop" hidden><i data-icon="stop"></i>Stop session</button>
         </div>
       </div>
     </section>
+    <dialog id="recap" aria-labelledby="recapTitle">
+      <div class="line"><h2 id="recapTitle">Session summary</h2><button class="icon" id="closeRecap" aria-label="Close summary"><i data-icon="close"></i></button></div>
+      <div class="panel stack">
+        <div class="stats"><div><span>Session</span><b id="sumTime"></b></div><div><span>In touch</span><b id="sumContact"></b></div><div><span>Edges</span><b id="sumEdges"></b></div></div>
+        <figure><figcaption class="line">Civet response <small>Full session</small></figcaption>
+          <svg viewBox="0 0 300 76" class="graph" preserveAspectRatio="none" role="img" aria-label="Civet response during this session">
+            <path d="M0 4H300 M0 38H300 M0 72H300" class="grid"/><path id="summaryTrace" class="signalPath"/>
+          </svg>
+        </figure>
+        <div class="line"><span>Average build</span><strong id="sumAverage"></strong></div>
+        <div class="line"><span>Shortest build</span><strong id="sumShort"></strong></div>
+        <div class="line"><span>Longest build</span><strong id="sumLong"></strong></div>
+        <div class="line"><span>Most used motor speed</span><strong id="sumSpeed"></strong></div>
+        <small>Build times count contact up to each edge. Speed is the requested motor setting.</small>
+        <button id="recapDone" class="primary">Done</button>
+      </div>
+    </dialog>
   </main>
   <dialog id="setupDialog" aria-labelledby="setupName">
     <div class="line"><h2 id="setupName">Device setup</h2><button id="closeSetup" class="icon" aria-label="Close setup"><i data-icon="close"></i></button></div>
@@ -153,6 +211,14 @@
     <div class="panel stack">
       <div class="line"><span>Time played</span><b id="rewardPlayed">0:00</b></div>
       <div class="line"><span>Cooldown remaining</span><b id="rewardTime">0s</b></div>
+      <div id="buildTime" hidden class="line"><span>Last build</span><b id="lastBuild"></b></div>
+      <div id="priorTime" hidden class="line"><span>Previous build</span><b id="previousBuild"></b></div>
+      <div id="restChoice" hidden>
+        <h3>Choose this cooldown</h3>
+        <div class="cluster"><button data-rest="15">15s</button><button data-rest="30">30s</button><button data-rest="60">60s</button></div>
+        <p class="meta">Touch again once the timer ends and the signal settles.</p>
+      </div>
+      <button id="rewardControls" hidden>Back to host controls</button>
       <button class="stop" id="rewardStop" hidden><i data-icon="stop"></i>Stop session</button>
     </div>
   </dialog>

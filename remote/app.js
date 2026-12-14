@@ -1,4 +1,7 @@
 import { decorate, silk } from "../app/studio.js?v=14a";
+import { VG, DEFAULT, LIMIT, LEASE, TouchSession, cues, travel, maxSpeed } from "./touch.js?v=1";
+import { History, renderPad, guestDisplay, cue, mirror, edgeDetails } from "./touch-view.js?v=1";
+import { ValveHold, valveWriter } from "./valves.js?v=1";
 import { Session, toys, modes } from "./session.js?v=touch-mirror-1";
 import { DeviceManager } from "../solo2/devices.js";
 const $ = (id) => document.getElementById(id),
@@ -21,7 +24,8 @@ document.body.classList.toggle("visitor", visitor);
 $("nav").hidden = $("hostTools").hidden = visitor;
 $("guestTools").hidden = !visitor;
 if (visitor) $("home").removeAttribute("href");
-let toy = preview ? demo : "opossum",
+const initialToy = new URLSearchParams(location.search).get("toy");
+let toy = preview ? demo : !isGuest && Object.hasOwn(toys,initialToy) ? initialToy : "opossum",
   owner = preview ? "preview" : "",
   peer = null,
   conn = null;
@@ -44,7 +48,18 @@ let pointer = null,
   lastMove = 0,
   lastY = 0,
   previousMotion = 0;
-const powerLimits = { opossum: 100, lush: 100, vacuglide: 100 };
+$("toy").value = toy;
+const powerLimits = { opossum: 100, lush: 100, vacuglide: DEFAULT };
+const touch = new TouchSession();
+const responseHistory = new History();
+let distance = 0, gestureId = 0, demoGesture = -1, press = null, airNote = "";
+let stopping = null, speedSent = 0, sentAt = -Infinity, activeTarget = null;
+let cueTimer, pendingSpeed, switchingToy = false, lastCue = 0, sentDistance = 0, drivingContact = null;
+const hostTouch = () => !visitor && toy === VG;
+const privatePanel = $("privatePanel");
+const hostSignal = $("hostSignal");
+const hostMeters = document.querySelector(".meters");
+const sensorFresh = () => dev.connected("civet") && clock()-sensorTime <= 1500;
 for (const pattern of modes) $("mode").add(new Option(pattern, pattern));
 $("mode").value = "Chase";
 const state = new Session(),
@@ -58,13 +73,26 @@ const net = (s) => {
   if (isGuest) status(s);
 };
 const dev = new DeviceManager({
+  // A page leaving the foreground can otherwise cancel a pending close.
+  fetchImpl: (url, options) => {
+    const ending = url.endsWith("/target-speed/stop") ||
+      (url.includes("/valve/") && options.body === '{"valveState":false}');
+    return fetch(url, ending ? {...options,keepalive:true} : options);
+  },
   onPressure(v) {
     pressure = v;
     sensorTime = clock();
     handlePressure();
   },
   onStatus(k, s) {
-    if (k === "civet" && s !== "connected") sensorTime = -Infinity;
+    if (k === "civet" && s !== "connected") {
+      sensorTime = -Infinity;
+      closeValve();
+    }
+    if (k === VG && s !== "connected") {
+      closeValve();
+      if (!stopFailure) airNote = "";
+    }
     updateSetup();
     if (
       state.armed &&
@@ -76,6 +104,102 @@ const dev = new DeviceManager({
   },
   onFault: (m) => halt(m),
 });
+const valve = new ValveHold({
+  report(stage, direction, reason) {
+    const name = direction === "minus" ? "Stroke −" : "Stroke +";
+    const prefix = receiverDemo ? "Demo · " : "";
+    airNote = prefix + (stage === "closed" ? (reason ? reason + " · " : "") + "Valve closed" :
+      stage === "closing" ? "Closing valve…" : stage === "open" ? name + " open · release to close" : name + " · opening…");
+    if (stage === "closing") press = null;
+    renderPrivate();
+  },
+  fault(message) {
+    stopFailure = true;
+    airNote = message;
+    halt(message);
+  }
+});
+function renderPrivate() {
+  if (!hostTouch()) return;
+  const connected = dev.connected(VG);
+  const locked = !connected || switchingToy || stopFailure || valve.blocked || !!stopping || !!valve.closing;
+  for (const [id,dir] of [["seal","minus"],["vent","plus"]]) {
+    const active = valve.active?.direction === dir;
+    $(id).setAttribute("aria-pressed",String(active));
+    $(id).disabled = !active && (locked || valve.busy ||
+      (id === "seal" && (!!state.until || (state.armed && !briefTestUntil && !sensorFresh()))));
+  }
+  $("airStatus").dataset.alert = String(stopFailure);
+  put("airStatus", stopFailure ? airNote || "Stop unconfirmed. Check the device." :
+    !connected ? "Connect VacuGlide to use the valves." :
+      airNote || (receiverDemo ? "Demo only · hold either button for up to 2s." : "Release to close · 2s limit per hold. Cloud commands can lag."));
+  const canSend = state.armed && owner === "remote" && !state.until;
+  for (const button of document.querySelectorAll("[data-cue]")) {
+    const key = button.dataset.cue;
+    button.disabled = !canSend || (key === "perfect" && !touch.contact);
+    if (key === "perfect") button.setAttribute("aria-pressed",String(!!touch.marker));
+  }
+}
+function closeValve(reason) {
+  press = null;
+  return valve.release(reason);
+}
+function startValve(id, direction, token) {
+  if (!hostTouch() || switchingToy || document.hidden || $(id).disabled || press !== null || stopFailure ||
+      valve.busy || stopping || (direction === "minus" && (state.until ||
+      (state.armed && !briefTestUntil && (!sensorFresh() || pressure >= cutoff))))) return;
+  const writer = valveWriter(dev);
+  if (!writer) return;
+  press = token;
+  if (!valve.begin(direction,writer)) press = null;
+}
+// Only these local host controls can open air valves. They never start the motor.
+if (!visitor) {
+  for (const [id, direction] of [["seal","minus"],["vent","plus"]]) {
+    const button = $(id);
+    button.oncontextmenu = e => e.preventDefault();
+    button.onpointerdown = e => {
+      if (e.button !== 0 || !e.isPrimary || press !== null) return;
+      e.preventDefault();
+      button.setPointerCapture(e.pointerId);
+      startValve(id,direction,e.pointerId);
+    };
+    for (const event of ["pointercancel","pointerup","lostpointercapture"])
+      button.addEventListener(event,e => { if (press === e.pointerId) closeValve(); });
+    button.onkeydown = e => {
+      if (![" ","Enter"].includes(e.key)) return;
+      e.preventDefault();
+      if (!e.repeat) startValve(id,direction,id);
+    };
+    button.onkeyup = e => { if (press === id && [" ","Enter"].includes(e.key)) closeValve(); };
+    button.onblur = () => { if (press === id) closeValve(); };
+  }
+  for (const btn of document.querySelectorAll("[data-cue]")) btn.onclick = () => {
+    if (!hostTouch() || !state.armed || owner !== "remote" || state.until) return;
+    const key = btn.dataset.cue;
+    if (!Object.hasOwn(cues,key)) return;
+    touch.update(clock(),state,powerLimits[VG]);
+    if (key === "perfect" && !touch.pin()) return;
+    send({type:"feedback",key,epoch:state.epoch});
+    if (key === "pause") halt("Paused by host. Enable the guest to resume.");
+    clearTimeout(cueTimer);
+    put("cueStatus", cues[key]);
+    cueTimer = setTimeout(() => put("cueStatus",""),4500);
+    renderPrivate();
+  };
+}
+function markFailure(message) {
+  stopFailure = true;
+  airNote = message;
+  halt(message);
+}
+function resetTouch() {
+  Object.assign(touch, new TouchSession());
+  responseHistory.clear();
+  demoGesture = -1;
+  put("cueStatus","");
+}
+
 function paintPad(sample) {
   const touching = pointer !== null || keyDown;
   $("pad").classList.toggle("contact", touching);
@@ -96,9 +220,11 @@ function paintPad(sample) {
     $("myFinger").style.left = touchX * 100 + "%";
     $("myFinger").style.top = (1 - pos) * 100 + "%";
   }
-  padArt(active ? setting / 100 : 0, active ? 1 - pos : .5);
+  renderPad(sample,active,touchX,pos,distance);
+  padArt(active ? sample?.toy === VG ? .18+.82*distance : setting / 100 : 0, active ? 1 - pos : .5);
 }
 function clearTouch() {
+  distance = 0;
   level = 0;
   pointer = null;
   keyDown = false;
@@ -107,22 +233,38 @@ function clearTouch() {
   $("setPower").value = "0";
   $("setValue").value = "0%";
 }
-function zero() {
-  if (!activeOutput) return;
+function zero(force = false) {
+  if (!activeOutput && !(force && hostTouch() && dev.connected(VG) && !stopping && !stopFailure)) return;
   activeOutput = false;
-  const target = toy;
-  dev.stop(target).catch((e) => {
-    stopFailure = true;
-    halt(e.message);
+  const target = activeTarget || toy;
+  activeTarget = drivingContact = null;
+  speedSent = 0;
+  sentAt = -Infinity;
+  if (target === VG) closeValve();
+  const task = dev.stop(target).then(result => {
+    if (target === VG && !result?.sent && result?.reason !== "already-zero")
+      throw new Error("Stop unconfirmed. Check the VacuGlide controls.");
+  }).catch(e => markFailure(e.message)).finally(() => {
+    if (stopping === task) stopping = null;
   });
+  if (target === VG) stopping = task;
 }
 function halt(reason) {
+  zero(true);
   if ($("reward").open) $("reward").close();
+  if (hostTouch()) {
+    closeValve();
+    touch.release(clock());
+    if (state.armed && owner === "remote") {
+      responseHistory.add(current(),false);
+      responseHistory.finish(false);
+    }
+  }
+  if (isGuest && snapshot?.toy === VG) responseHistory.finish(true);
   state.stop();
   briefTestUntil = 0;
   owner = "";
   clearTouch();
-  zero();
   if (!visitor) {
     $("guest").hidden = true;
     $("guestStop").hidden = true;
@@ -132,9 +274,14 @@ function halt(reason) {
   if (!visitor && !receiverDemo && conn?.open) net("Guest connected · control off");
 }
 function handlePressure() {
-  if (state.pressure(pressure, cutoff, clock())) {
-    clearTouch();
+  const now = clock();
+  if (state.pressure(pressure, cutoff, now)) {
+    if (toy === VG) {
+      touch.edge(now);
+      closeValve();
+    }
     zero();
+    clearTouch();
   }
 }
 function validCalibration() {
@@ -166,7 +313,16 @@ $("limitForm").onsubmit = (event) => {
   if (!$("maxPower").reportValidity()) return;
   const percent = $("maxPower").valueAsNumber;
   if (!Number.isFinite(percent)) return;
-  powerLimits[toy] = Math.max(0, Math.min(100, percent));
+  powerLimits[toy] = Math.max(0, Math.min(toy === VG ? LIMIT : 100, percent));
+  if (toy === VG && (!maxSpeed(powerLimits[toy]) ||
+      (activeOutput && pendingSpeed && speedSent > powerLimits[toy]))) {
+    // An outstanding request can outlive a lowered limit. Cancel the old
+    // touch and send a priority stop before accepting another gesture.
+    zero();
+    touch.release(clock());
+    state.resetInput();
+    closeValve();
+  }
   $("maxValue").value = powerLimits[toy] + "%";
   if (!powerLimits[toy]) zero();
   updateSetup();
@@ -177,13 +333,31 @@ $("limitRange").oninput = () => {
 };
 $("setup").onclick = $("devices").onclick = () => {
   if (state.armed || visitor) return;
+  closeValve();
   $("setupStatus").textContent = "";
   setup.showModal();
 };
 $("done").onclick = $("closeSetup").onclick = () => setup.close();
 function updateSetup() {
+  privatePanel.hidden = !hostTouch();
+  $("connectToy").disabled = switchingToy;
+  $("host").classList.toggle("vgHost",hostTouch());
+  if (hostTouch()) {
+    const parent = $("padMirror").parentElement;
+    if (hostSignal.parentElement !== parent) parent.append(hostSignal);
+  } else if (hostSignal.parentElement !== hostMeters) {
+    hostMeters.firstElementChild.after(hostSignal);
+    $("hostBar").style.background = "";
+    $("hostPin").hidden = true;
+  }
+  $("receiverDemoLink").href = (receiverDemo ? "?toy=" : "?demo=receiver&toy=") + toy;
+  const max = toy === VG ? LIMIT : 100;
+  $("maxPower").max = $("limitRange").max = max;
+  $("maxPower").step = $("limitRange").step = toy === VG ? 5 : 1;
+  put("limitLabel",toy === VG ? "Guest speed limit" : "Max toy power");
+  put("rangeInfo",toy === VG ? "Up to " + maxSpeed(powerLimits[VG]) + "% motor speed" : "Share of the toy’s range");
   $("limitRange").value = powerLimits[toy];
-  $("limitRange").style.setProperty("--p",powerLimits[toy] + "%");
+  $("limitRange").style.setProperty("--p",100 * powerLimits[toy] / max + "%");
   if (document.activeElement !== $("maxPower")) $("maxPower").value = powerLimits[toy];
   $("maxValue").value = powerLimits[toy] + "%";
   $("devices").textContent = (dev.connected(toy) ? "" : "Set up · ") + toys[toy];
@@ -211,13 +385,19 @@ function updateSetup() {
   }
   $("arm").disabled = !(receiverDemo || conn?.open) || state.armed;
   $("self").disabled = state.armed;
-  $("toy").disabled = state.armed;
+  $("toy").disabled = state.armed || stopFailure || switchingToy;
+  renderPrivate();
 }
 function arm(source) {
+  if (visitor || switchingToy || document.hidden || (toy === VG && (stopping || valve.busy))) {
+    if (!visitor) status("Wait for the controls to settle, then try again.");
+    return;
+  }
   if (stopFailure)
     return status(
       "A stop could not be confirmed. Check the device controls, then press Connect toy to confirm zero output.",
     );
+  if (toy === VG && !maxSpeed(powerLimits[VG])) return status("Set a guest speed limit of at least 5% to start.");
   if (!dev.connected(toy)) {
     $("setup").click();
     return status("Connect your selected toy first.");
@@ -269,16 +449,24 @@ function arm(source) {
   if (source === "self") $("guest").scrollIntoView({ behavior: "smooth" });
 }
 function current() {
-  let [a, b] = state.channels(clock(), toy);
+  const now = clock();
+  let [a, b] = state.channels(now, toy);
+  const contact = toy === VG ? touch.update(now,state,powerLimits[VG]) : null;
+  if (toy === VG) {
+    const speed = Math.min(briefTestUntil ? 1 : 10, contact?.speed || 0);
+    a = speed * 5;
+    b = 0;
+  }
   if (briefTestUntil) {
     a = Math.min(a, 10);
     b = Math.min(b, 10);
   }
-  const scale = powerLimits[toy] / 100;
+  const scale = toy === VG ? 1 : powerLimits[toy] / 100;
   a *= scale;
   b *= scale;
   return {
     type: "state",
+    ...(toy === VG && { stats:touch.summary(), marker:touch.marker, pace:contact ? (contact.speed / Math.max(1,maxSpeed(powerLimits[VG]))) : 0 }),
     powerLimit: powerLimits[toy],
     inputCeiling: briefTestUntil ? 10 : 100,
     toy,
@@ -341,6 +529,7 @@ function drawChannels(s) {
     $("level" + suffix).value = Math.round(s[key]) + "%";
   }
 }
+$("rewardControls").onclick = () => $("reward").close();
 let lastReward = 0;
 const reward = $("reward");
 $("rewardStop").hidden = isGuest || preview;
@@ -357,13 +546,26 @@ function stopGuest() {
   else if (owner === "self") halt("Local test stopped.");
 }
 $("guestStop").onclick = stopGuest;
-function updateReward({edges, rest, played, armed}) {
+for (const button of document.querySelectorAll("[data-rest]")) button.onclick = () => {
+  if (snapshot?.toy === VG && snapshot.armed && snapshot.held)
+    action({type:"rest",seconds:Number(button.dataset.rest),epoch:snapshot.epoch});
+};
+for (const id of ["hostRecap","guestRecap"]) $(id).onclick = () => {
+  if (state.armed || (isGuest && snapshot?.armed)) return;
+  closeValve();
+  $("recap").showModal();
+};
+$("recapDone").onclick = $("closeRecap").onclick = () => $("recap").close();
+function updateReward(s) {
+  const {edges,rest,played,armed} = s;
   const newEdge = edges !== lastReward;
   lastReward = edges;
   if (!edges || !armed || rest <= 0) {
     if (reward.open) reward.close();
     return;
   }
+  edgeDetails(s,visitor || owner === "self");
+  $("rewardControls").hidden = !hostTouch() || owner !== "remote";
   $("rewardTime").textContent = rest + "s";
   $("rewardPlayed").textContent = Number.isFinite(played)
     ? Math.floor(played / 60) + ":" + String(played % 60).padStart(2, "0")
@@ -375,6 +577,22 @@ function updateReward({edges, rest, played, armed}) {
 function render(s) {
   if (!s || !Object.hasOwn(toys, s.toy)) return;
   if (s.toy === "opossum" && snapshot?.toy !== "opossum") $("mode").value = "Chase";
+  if (s.toy !== snapshot?.toy) {
+    clearTouch();
+    if (s.toy === VG || snapshot?.toy === VG) {
+      $("input").value = "slider";
+      $("pad").hidden = false;
+      $("fixedPower").hidden = true;
+    }
+    responseHistory.clear();
+  }
+  if (s.toy === VG && s.armed) {
+    if ($("recap").open) $("recap").close();
+    $("guestRecap").hidden = true;
+    responseHistory.add(s,true);
+  }
+  if (snapshot?.armed && !s.armed && snapshot.toy === VG) responseHistory.finish(true);
+  guestDisplay(s);
   drawChannels(s);
   updateReward(s);
   $("guestTease").value = Math.min(1, s.edges / 100);
@@ -401,6 +619,12 @@ function render(s) {
   $("powerForm").querySelector("button").disabled = $("pad").disabled = $("setPower").disabled = !s.armed || s.held;
   paintPad(s);
 }
+function expireTouch(now) {
+  if (toy !== VG || !touch.contact || now-touch.contact.at < LEASE) return;
+  touch.release(now);
+  state.resetInput();
+  zero();
+}
 function receive(d, source) {
   if (!d || typeof d !== "object") return;
   if (
@@ -414,12 +638,28 @@ function receive(d, source) {
     return;
   }
   if (source !== owner || !state.armed) return;
-  if (d.type === "stop" && d.epoch === state.epoch) {
+  expireTouch(clock());
+  if (d.type === "stop" && (toy === VG || d.epoch === state.epoch)) {
     halt("Stopped by guest. Enable control again when ready.");
+    return;
+  }
+  if (toy === VG && d.type === "rest" && d.epoch === state.epoch && state.until &&
+      [15,30,60].includes(d.seconds)) {
+    state.cooldown(d.seconds);
     return;
   }
   if (d.type === "time" && [-1, 1].includes(d.delta)) {
     state.cooldown(state.seconds + d.delta);
+    return;
+  }
+  if (toy === VG) {
+    if (d.type !== "touch") return;
+    const prior = touch.contact;
+    touch.input(d,clock(),state,powerLimits[VG]);
+    if (!touch.contact) {
+      if (prior) closeValve();
+      zero();
+    }
     return;
   }
   if (d.type === "input") {
@@ -440,8 +680,14 @@ function action(d) {
   if (isGuest) send(d);
   else receive(d, preview ? "preview" : "self");
 }
-function sendTouch() {
+function sendTouch(phase = "move") {
   if (!snapshot) return;
+  if (snapshot.toy === VG) {
+    sentDistance = distance;
+    if (phase !== "end" && pointer === null) return;
+    action({type:"touch",phase,id:gestureId,epoch:snapshot.epoch,stamp:snapshot.stamp,x:touchX,y:pos});
+    return;
+  }
   action({
     type: "input",
     epoch: snapshot.epoch,
@@ -454,20 +700,27 @@ function sendTouch() {
   });
 }
 function release() {
+  const hadContact = pointer !== null;
+  if (snapshot?.toy === VG && hadContact) {
+    pointer = null;
+    sendTouch("end");
+  }
   clearTouch();
-  sendTouch();
+  if (snapshot?.toy !== VG) sendTouch("end");
 }
 function closeRoom(message) {
   const old = peer;
   conn = null;
   peer = null;
   old?.destroy();
+  closeValve();
   $("sharing").hidden = true;
   $("url").value = "";
   $("invite").disabled = false;
   $("invite").hidden = false;
   if (owner === "remote" || isGuest) halt(message);
   if (isGuest) {
+    $("guestPin").hidden = $("paceMark").hidden = $("cueBanner").hidden = true;
     put("padTitle","Connection closed");
     put("padHint","Reopen your guest link");
     $("minus").disabled = $("plus").disabled = true;
@@ -517,7 +770,9 @@ function wire(c, host) {
   c.on("data", (d) => {
     if (conn !== c || !c.open) return;
     if (host) receive(d, "remote");
-    else if (d?.type === "state") {
+    else if (d?.type === "feedback" && snapshot?.toy === VG && snapshot.armed && snapshot.epoch === d.epoch) {
+      cue(d.key);
+    } else if (d?.type === "state") {
       render(d);
       send({ type: "heartbeat", stamp: d.stamp });
       status(
@@ -588,7 +843,13 @@ function simulateGuest(now) {
   const strength = gesture < 2 ? 30 + 25 * gesture :
     gesture < 5 ? 80 : gesture < 7 ? 80 - 25 * (gesture - 5) : 0;
   const pattern = modes[Math.floor(time / 6) % modes.length];
-  if (state.armed && !state.until) {
+  if (state.armed && !state.until && toy === VG) {
+    const phase = gesture >= 7 ? "end" : touch.contact ? "move" : "down";
+    if (phase === "down") demoGesture++;
+    const id = demoGesture + 1;
+    receive({type:"touch", phase, id, epoch:state.epoch, stamp:now,
+      x:.51+.22*Math.cos(time*.72), y:.12+.71*Math.sin(gesture/8*Math.PI)**2},"remote");
+  } else if (state.armed && !state.until) {
     receive({type:"input", epoch:state.epoch, stamp:now, level:strength,
       touching: gesture < 7, touchX: 0.5 + 0.28 * Math.sin(time * 0.6),
       position:strength / 100, mode:pattern}, "remote");
@@ -596,12 +857,40 @@ function simulateGuest(now) {
   const output = current();
   const dt = Math.min(0.25, Math.max(0, (now - lastTick) / 1000));
   const applied = Math.max(output.a, output.b);
-  const rate = applied > 0 ? applied / 55 : -1.7;
+  const rate = applied > 0 ? toy === VG ? .3 + applied/31 : applied/55 : -1.7;
   dev.setFakePressure(Math.max(2, Math.min(22, pressure + dt * rate)));
+}
+function moveDevice(s,now) {
+  if (!s.a && !s.b) return zero();
+  let demand = s.a;
+  if (toy === VG) {
+    if (valve.blocked || stopFailure || stopping || pendingSpeed || !touch.contact ||
+        document.hidden || (!briefTestUntil && !sensorFresh())) return;
+    // Never queue speed changes behind an outstanding speed. Read a fresh
+    // gesture at the next tick. Release, cutoff and a lower cap skip pacing.
+    if (drivingContact !== touch.contact) {
+      // A fast swipe can arrive before the first device tick. Always send
+      // the minimum first, including when a previous stop just completed.
+      drivingContact = touch.contact;
+      demand = 5;
+    } else if (speedSent <= powerLimits[VG] && now-sentAt < 250) return;
+    speedSent = demand;
+    sentAt = now;
+  }
+  activeTarget = toy;
+  activeOutput = true;
+  const write = dev.setOutput(toy,{ a: toy === "lush" ? demand * .65 : demand,b:s.b },
+    {hardwareCap:40,speedCap:20}).catch(e => halt(e.message));
+  if (toy === VG) {
+    pendingSpeed = write;
+    write.finally(() => { if (pendingSpeed === write) pendingSpeed = null; });
+  }
 }
 function tick() {
   const now = clock();
   if (isGuest) {
+    if (snapshot?.toy === VG && pointer !== null && (now-lastSnapshot > LEASE || now-lastTick > LEASE))
+      release();
     if (conn?.open && now - lastSnapshot > 2200) {
       closeRoom("Host connection lost.");
       return;
@@ -610,19 +899,23 @@ function tick() {
     if (receiverDemo) simulateGuest(now);
     if (preview) {
       if (state.armed) {
-        pressure = Math.max(
-          0,
-          Math.min(
-            100,
-            pressure +
-              (state.level > 0 && !state.until ? state.level * 0.018 : -1.7),
-          ),
-        );
+        const contact = toy === VG && touch.update(now,state,powerLimits[VG]);
+        const delta = toy === VG ? contact ? .32 + .18 * contact.speed : -1.7 :
+          state.level > 0 && !state.until ? state.level * .018 : -1.7;
+        pressure = Math.max(0,Math.min(100,pressure + delta));
+        if (contact && !touch.marker && pressure >= 18) {
+          touch.pin();
+          cue("perfect");
+          lastCue = now;
+        } else if (contact && pressure >= 55 && now-lastCue > 6000) {
+          cue("close");
+          lastCue = now;
+        }
         handlePressure();
       }
     } else if (
       state.armed &&
-      (now - lastTick > 550 ||
+      ((!receiverDemo && now - lastTick > 550) ||
         (briefTestUntil ? now >= briefTestUntil : now - sensorTime > 1500) ||
         (owner === "remote" && !receiverDemo && now - lastReply > 1600))
     )
@@ -631,23 +924,24 @@ function tick() {
           ? "Five-second toy test finished."
           : "Session paused after a signal gap. Enable control again when ready.",
       );
+    expireTouch(now);
     const s = current();
     updateReward(s);
     $("hostTease").value = Math.min(1, s.edges / 100);
-    if (!preview && state.armed) {
-      if (s.a || s.b) {
-        activeOutput = true;
-        dev
-          .setOutput(
-            toy,
-            { a: toy === "lush" ? s.a * 0.65 : s.a, b: s.b },
-            { hardwareCap: 40, speedCap: 20 },
-          )
-          .catch((e) => halt(e.message));
-      } else zero();
+    if (!preview && state.armed) moveDevice(s,now);
+    if (hostTouch()) {
+      if (owner === "remote" && state.armed) {
+        responseHistory.add(s,false);
+        $("hostRecap").hidden = true;
+        if ($("recap").open) $("recap").close();
+      }
+      renderPrivate();
     }
     const contact = owner === "remote" && state.armed && !s.held &&
-      state.touching && now - state.lastInput <= 650;
+      (toy === VG ? !!touch.contact : state.touching && now - state.lastInput <= 650);
+    const contactX = toy === VG ? touch.contact?.x : state.touchX;
+    const contactY = toy === VG ? touch.contact?.y : state.position;
+    mirror(s, contact && touch.contact);
     $("fingerDot").hidden = !contact;
     const hasSignal = now - sensorTime <= 1500 && dev.connected("civet");
     const guestHere = receiverDemo || !!conn?.open;
@@ -656,14 +950,14 @@ function tick() {
     put("hostCue",s.held ? s.rest ? "Cooldown · " + s.rest + "s" : "Waiting to settle" :
       s.armed ? owner === "self" ? "Testing locally" : "Ready for touch" :
       guestHere ? "Guest connected" : "Waiting for a guest");
-    $("touchLevel").style.height = contact ? state.position * 100 + "%" : "0%";
-    if (!visitor) mirrorArt(contact ? state.level / 100 : 0, contact ? 1 - state.position : .5);
+    $("touchLevel").style.height = contact && toy !== VG ? contactY * 100 + "%" : "0%";
+    if (!visitor) mirrorArt(contact ? s.a/100+.12 : 0, contact ? 1-contactY : .5);
     put("time",timeText(s.played));
     put("kpa",hasSignal ? pressure.toFixed(2) + " kPa" : "—");
     $("touchState").textContent = contact ? "Touching" : "No touch";
     if (contact) {
-      $("fingerDot").style.left = state.touchX * 100 + "%";
-      $("fingerDot").style.top = (1 - state.position) * 100 + "%";
+      $("fingerDot").style.left = contactX * 100 + "%";
+      $("fingerDot").style.top = (1 - contactY) * 100 + "%";
     }
     $("hostBar").style.width = (hasSignal ? s.bar : 0) * 100 + "%";
     $("activity").textContent =
@@ -678,7 +972,7 @@ function tick() {
               "% / B " +
               Math.round(s.b) +
               "%"
-            : "Control " + Math.round(s.a) + "%"
+            : toy === VG ? "Motor · " + (s.a / 5) + "%" : "Control " + Math.round(s.a) + "%"
           : "Output stopped");
     put("hostEdge",String(s.edges));
     $("reading").textContent =
@@ -688,7 +982,8 @@ function tick() {
     if (owner === "self" || preview) render(s);
     // Pairing alone does not grant visibility into live pressure or local tests.
     if (conn?.open) send(owner === "remote" && s.armed ? s : {
-      ...s, armed:false, bar:0, a:0, b:0, rest:0, held:false, edges:0, played:0,
+      type:"state", toy, epoch:s.epoch, stamp:s.stamp, seconds:s.seconds, mode:s.mode,
+      armed:false, bar:0, a:0, b:0, rest:0, held:false, edges:0, played:0,
     });
   }
   lastTick = now;
@@ -704,25 +999,33 @@ function position(e) {
   return Math.max(0, Math.min(1, 1 - (e.clientY - r.top) / r.height));
 }
 $("pad").onpointerdown = (e) => {
-  if (pointer !== null || !snapshot?.armed) return;
+  if (pointer !== null || !snapshot?.armed || snapshot.held || document.hidden) return;
+  if (snapshot.toy === VG && (!e.isPrimary || e.button !== 0 ||
+      (isGuest && clock()-lastSnapshot > LEASE))) return;
   e.preventDefault();
+  e.currentTarget.setPointerCapture(e.pointerId);
   pointer = e.pointerId;
-  e.currentTarget.setPointerCapture(pointer);
+  gestureId++;
+  distance = 0;
   pos = lastY = position(e);
   lastMove = clock();
   level = pos === 1 ? 100 : $("input").value === "slider" ? pos * 100 : 0;
   paintPad(snapshot);
-  sendTouch();
+  sendTouch("down");
 };
 $("pad").onpointermove = (e) => {
   if (e.pointerId !== pointer) return;
+  if (e.pointerType === "mouse" && !(e.buttons & 1)) return release();
   pos = position(e);
+  if (snapshot?.toy === VG) distance = travel(distance, pos, lastY);
   let now = clock(),
     speed = (Math.abs(pos - lastY) * 65000) / Math.max(12, now - lastMove);
   previousMotion = 0.35 * previousMotion + 0.65 * Math.min(100, speed);
   level = pos === 1 ? 100 : $("input").value === "slider" ? pos * 100 : previousMotion;
   lastY = pos;
   lastMove = now;
+  if (snapshot?.toy === VG && (Math.abs(distance-sentDistance) >= .055 ||
+      (distance !== sentDistance && (distance === 0 || distance === 1)))) sendTouch();
   paintPad(snapshot);
 };
 for (const event of ["pointerup", "pointercancel", "lostpointercapture"])
@@ -730,6 +1033,7 @@ for (const event of ["pointerup", "pointercancel", "lostpointercapture"])
     if (e.pointerId === pointer) release();
   });
 $("pad").onkeydown = (e) => {
+  if (snapshot?.toy === VG) return;
   if ([" ", "ArrowUp", "ArrowDown"].includes(e.key)) {
     e.preventDefault();
     keyDown = true;
@@ -744,7 +1048,7 @@ $("pad").onkeydown = (e) => {
     sendTouch();
   }
 };
-$("pad").onkeyup = release;
+$("pad").onkeyup = () => { if (keyDown) release(); };
 $("pad").onblur = release;
 $("input").onchange = () => {
   release();
@@ -767,6 +1071,8 @@ $("minus").onclick = () => action({ type: "time", delta: -1 });
 $("plus").onclick = () => action({ type: "time", delta: 1 });
 $("invite").onclick = () => {
   if (state.armed) halt("Local test ended.");
+  closeValve();
+  resetTouch();
   Object.assign(state, new Session());
   $("invite").disabled = true;
   net("Opening invite…");
@@ -787,10 +1093,17 @@ $("connectToy").onclick = () =>
     .connect(toy, { token: $("token").value.trim() })
     .then(() => {
       if (stopFailure) {
+        if (toy === VG && !dev.test) dev.slots[VG].zeroConfirmed = false;
         dev
           .stop(toy)
-          .then(() => {
+          .then((result) => {
+            if (!result?.sent && result?.reason !== "already-zero") throw new Error("Stop still unconfirmed.");
+            if (toy === VG) {
+              valve.blocked = false;
+              airNote = "";
+            }
             stopFailure = false;
+            updateSetup();
             status("Zero output confirmed.");
           })
           .catch((e) => status(e.message));
@@ -800,15 +1113,25 @@ $("connectToy").onclick = () =>
 $("connectCivet").onclick = () =>
   dev.connect("civet").catch((e) => status(e.message));
 $("toy").onchange = async () => {
-  const old = toy;
+  if (stopFailure || switchingToy || state.armed) { $("toy").value = toy; return; }
+  const selected = $("toy").value;
+  if (selected === toy || !Object.hasOwn(toys, selected)) return;
+  switchingToy = true;
   halt("Device selection changed.");
-  toy = $("toy").value;
-  updateSetup();
   try {
-    await dev.disconnect(old);
+    await Promise.all([valve.closing,stopping]);
+    if (valve.blocked || stopFailure) return;
+    await dev.disconnect(toy);
+    resetTouch();
+    airNote = "";
+    toy = selected;
     if (receiverDemo) await dev.connect(toy);
   } catch (e) {
     status(e.message);
+  } finally {
+    switchingToy = false;
+    $("toy").value = toy;
+    updateSetup();
   }
 };
 $("arm").onclick = () => arm("remote");
@@ -870,7 +1193,7 @@ if (isGuest || preview) {
     calibration = { Base: 0 };
     cutoff = 75;
     state.arm();
-    status("Preview · move the pad to build simulated arousal.");
+    status(toy === VG ? "Preview · simulated touch feedback and Civet" : "Preview · move the pad to build simulated arousal.");
     render(current());
   } else if (shortCode || /^[a-f0-9-]{36}$/i.test(inviteId)) {
     status("Connecting to host…");
@@ -881,7 +1204,6 @@ if (receiverDemo) {
   $("role").textContent = "Receiver simulation";
   $("title").insertAdjacentHTML("afterend", "<span class='chip sim'>Demo</span>");
   $("title").nextElementSibling.classList.add("demoBadge");
-  $("receiverDemoLink").href = "./";
   $("receiverDemoLink").querySelector("span").textContent = "Exit demo";
   $("pairing").hidden = $("testNote").hidden = true;
   $("accessTitle").textContent = "Simulated guest";
@@ -901,12 +1223,18 @@ if (receiverDemo) {
 }
 function leave() {
   release();
-  if (!isGuest && state.armed) halt("Control stopped when the page lost visibility.");
+  closeValve();
+  if (!isGuest && !preview && state.armed) halt("Control stopped when the page lost visibility.");
 }
 document.addEventListener("visibilitychange", () => {
   if (document.hidden && !preview) leave();
 });
 window.addEventListener("pagehide", leave);
+document.addEventListener("freeze",leave);
+window.addEventListener("blur", () => {
+  if (snapshot?.toy === VG && pointer !== null) release();
+  closeValve();
+});
 document.addEventListener("keydown", (e) => {
   if (e.key === "Escape") {
     release();
@@ -930,4 +1258,11 @@ function dock() {
 }
 phone.addEventListener("change",dock);
 dock();
-setInterval(tick, 100);
+setInterval(() => {
+  try { tick(); }
+  catch (error) {
+    if (isGuest) { release(); closeRoom("Controls interrupted. Reopen the invite."); }
+    else if (!preview && (state.armed || activeOutput || valve.active)) halt("Controls interrupted. Check your device.");
+    console.error(error);
+  }
+}, 100);
