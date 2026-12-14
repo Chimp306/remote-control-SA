@@ -5,247 +5,170 @@
   <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
   <meta name="robots" content="noindex,nofollow,noarchive">
   <meta name="referrer" content="no-referrer">
-  <meta name="theme-color" content="#0c0b10">
-  <meta name="description" content="SOLO manual control.">
+  <meta name="theme-color" content="#0f0b13">
   <link rel="icon" href="/favicon.ico">
-  <title>SOLO</title>
-  <link rel="stylesheet" href="./app.css?v=20261109-4">
+  <title>Solo · CTMP</title>
+  <link rel="stylesheet" href="../app/studio.css?v=14a">
+  <link rel="stylesheet" href="./app.css?v=14a">
+  <script type="module" src="./app.js?v=14a"></script>
 </head>
 <body>
-  <div id="app" class="app" data-phase="idle" data-edges="0">
-    <header class="top">
-      <div class="brand">
-        <h1 class="logo"><span>S</span><b>OLO</b></h1>
-        <span id="test-badge" class="badge" hidden>TEST</span>
-      </div>
-      <button id="screen-toggle" class="pill" type="button">PLAY</button>
-    </header>
-    <p id="notice" class="notice" role="status" hidden></p>
-
-    <section id="play-screen">
-      <button id="change-toy" class="change-toy" type="button">
-        <span id="change-toy-name">Opossum</span>
-        <span>Change toy</span>
-      </button>
-      <div class="status-row">
-        <article class="status-card">
-          <header>
-            <strong id="toy-name" class="name">Opossum</strong>
-            <button id="toy-link" class="ghost" type="button">Disc.</button>
-          </header>
-          <p class="conn"><i id="toy-dot" class="dot"></i><span id="toy-state">Not connected</span></p>
-        </article>
-        <article class="status-card">
-          <header>
-            <strong class="name">Civet</strong>
-            <button id="civet-link" class="ghost" type="button">Disc.</button>
-          </header>
-          <p class="conn"><i id="civet-dot" class="dot"></i><span id="civet-state">Not connected</span></p>
-        </article>
-      </div>
-
-      <div class="run-row">
-        <button id="start" class="start" type="button">START</button>
-        <button id="stop" class="stop" type="button">STOP</button>
-      </div>
-
-      <div class="stat-row">
-        <article class="stat">
-          <header><p class="kicker">DURATION</p><button id="duration-reset" class="reset" type="button" hidden>Reset</button></header>
-          <p id="duration" class="figure">00:00</p>
-        </article>
-        <article class="stat">
-          <p class="kicker">EDGES</p>
-          <p id="edges" class="figure edges">0</p>
-        </article>
-      </div>
-
-      <section id="civet-block">
-        <h2 class="section-label">CIVET</h2>
-        <article class="panel">
-          <div class="gauge-layout">
-            <div class="gauge">
-              <svg viewBox="0 0 120 120" aria-hidden="true">
-                <circle class="track" cx="60" cy="60" r="46"></circle>
-                <circle id="gauge-arc" class="value" cx="60" cy="60" r="46"></circle>
-              </svg>
-              <div class="gauge-read">
-                <strong id="gauge-value">–</strong>
-                <small>KPA</small>
-              </div>
-            </div>
-            <div>
-              <header>
-                <div>
-                  <p class="kicker">CUTOFF</p>
-                  <p id="cutoff-read" class="cut-read">–</p>
-                </div>
-                <div class="steps">
-                  <button id="cut-minus" class="step" type="button" aria-label="Lower cutoff">−</button>
-                  <button id="cut-plus" class="step" type="button" aria-label="Raise cutoff">+</button>
-                </div>
-              </header>
-              <input id="cutoff-slider" class="slider" type="range" min="0" max="40" step="0.1" aria-label="Cutoff">
-              <div class="scale"><span id="scale-lo">0.00</span><span id="scale-hi">40.00</span></div>
-            </div>
-          </div>
-          <div class="rest-fields">
-            <label>REST MIN<input id="rest-min" type="number" min="1" max="600" step="1" inputmode="numeric"></label>
-            <label>REST MAX<input id="rest-max" type="number" min="1" max="600" step="1" inputmode="numeric"></label>
-          </div>
-          <div id="resting" class="resting" hidden>
-            <span class="rest-pill">RESTING</span>
-            <strong id="rest-count">00:00</strong>
-          </div>
-          <div id="test-pressure-wrap" hidden>
-            <label class="field">TEST PRESSURE <b id="test-pressure-read">20.18</b>
-              <input id="test-pressure" class="slider" type="range" min="18" max="24" step="0.01" value="20.18" aria-label="Test pressure">
-            </label>
-            <div class="scale"><span>18.00</span><span>24.00</span></div>
-          </div>
-        </article>
-      </section>
-
-      <section id="toy-block">
-        <h2 id="pattern-title" class="section-label">OPOSSUM</h2>
-        <article class="panel">
-          <div id="pattern-wrap">
-            <label class="field">Pattern
-              <select id="play-pattern" aria-label="Pattern"></select>
-            </label>
-            <button id="include-open" class="include-open" type="button">Random includes</button>
-            <p id="pattern-now" class="now"></p>
-          </div>
-          <div id="power-wrap">
-            <div class="power-line"><span id="power-label">Max power</span><strong id="power-read">72%</strong></div>
-            <input id="power-slider" class="slider" type="range" min="0" max="100" step="1" aria-label="Max power">
-          </div>
-          <div id="stroke-row" class="pair" hidden>
-            <button id="stroke-minus" type="button">Stroke −</button>
-            <button id="stroke-plus" type="button">Stroke +</button>
-          </div>
-          <div class="charts">
-            <article class="chart" id="chart-a-wrap">
-              <header><span id="chart-a-label">Channel A</span><b id="chart-a-value">0%</b></header>
-              <div class="meter" aria-hidden="true"><i id="meter-a"></i></div>
-              <canvas id="chart-a" width="280" height="80"></canvas>
-            </article>
-            <article class="chart" id="chart-b-wrap">
-              <header><span id="chart-b-label">Channel B</span><b id="chart-b-value">0%</b></header>
-              <div class="meter" aria-hidden="true"><i id="meter-b"></i></div>
-              <canvas id="chart-b" width="280" height="80"></canvas>
-            </article>
-          </div>
-          <p id="command" class="command" hidden></p>
-        </article>
-      </section>
-    </section>
-
-    <section id="setup-screen" hidden>
-      <p class="intro">Choose one stimulation toy, optionally enable Civet, then connect. Settings stay in this browser.</p>
-      <article class="panel test-card">
-        <div>
-          <h2>TEST MODE</h2>
-          <p class="hint">Simulates the toy and Civet. No hardware is used.</p>
-        </div>
-        <button id="test-switch" class="switch" type="button" role="switch" aria-checked="false" aria-label="Test mode"><i></i></button>
-      </article>
-
-      <article class="panel">
-        <h2>STIMULATION TOY — PICK ONE</h2>
-        <div class="pick" role="radiogroup" aria-label="Stimulation toy">
-          <button id="pick-lush" type="button">Lush Mini</button>
-          <button id="pick-opossum" type="button">Opossum</button>
-          <button id="pick-vacuglide" type="button">Vacuglide</button>
-        </div>
-      </article>
-
-      <article id="toy-setup" class="panel">
-        <header class="status-card" style="padding:0;border:0;background:none;box-shadow:none">
-          <div>
-            <strong id="setup-toy-name">Opossum</strong>
-            <p class="conn"><i id="setup-toy-dot" class="dot"></i><span id="setup-toy-state">Not connected</span></p>
-          </div>
-        </header>
-        <div class="pair">
-          <button id="toy-disconnect" type="button">Disconnect</button>
-          <button id="toy-reconnect" type="button">Reconnect</button>
-        </div>
-        <label id="pattern-field" class="field">Default pattern
-          <select id="setup-pattern"></select>
-        </label>
-        <label class="field"><span id="setup-power-label">Default max power</span>
-          <input id="setup-power" class="slider" type="range" min="0" max="100" step="1">
-        </label>
-        <label class="field"><span id="ceiling-label">Hardware ceiling</span>
-          <input id="setup-ceiling" class="slider" type="range" min="5" max="100" step="1">
-        </label>
-        <p id="ceiling-hint" class="hint"></p>
-      </article>
-
-      <article id="vg-card" class="panel" hidden>
-        <h2>VACUGLIDE — SESSION TOKEN</h2>
-        <p class="hint">Paste the Autoblow device token each session. Connect uses their cloud API.</p>
-        <input id="vg-token" class="token" type="password" autocomplete="off" spellcheck="false" placeholder="Device token">
-        <label class="remember"><span>Remember token on this browser</span>
-          <input id="vg-remember" type="checkbox">
-        </label>
-        <div class="pair">
-          <button id="vg-connect" class="orange" type="button">Connect with token</button>
-          <button id="vg-disconnect" type="button">Disconnect</button>
-        </div>
-        <p class="conn"><i id="vg-dot" class="dot"></i><span id="vg-state">Not connected</span></p>
-      </article>
-
-      <article class="panel">
-        <header class="switch-row">
-          <div>
-            <h2 style="margin:0">Civet</h2>
-            <p class="conn"><i id="setup-civet-dot" class="dot"></i><span id="setup-civet-state">Off</span></p>
-          </div>
-          <button id="civet-switch" class="switch" type="button" role="switch" aria-checked="true" aria-label="Civet"><i></i></button>
-        </header>
-        <div class="pair">
-          <button id="civet-disconnect" type="button">Disconnect</button>
-          <button id="civet-reconnect" type="button">Reconnect</button>
-        </div>
-      </article>
-
-      <article class="panel">
-        <h2>CALIBRATION — INSTANT READING</h2>
-        <div class="cal-grid">
-          <article class="cal" data-cal="zero"><h3>Zero</h3><p class="hint">No load</p><strong>–</strong><input inputmode="decimal" aria-label="Zero kPa"><button class="orange" type="button">Zero</button></article>
-          <article class="cal" data-cal="baseline"><h3>Baseline</h3><p class="hint">Under load</p><strong>–</strong><input inputmode="decimal" aria-label="Baseline kPa"><button class="orange" type="button">Baseline</button></article>
-          <article class="cal" data-cal="half"><h3>Half</h3><p class="hint">Half clench</p><strong>–</strong><input inputmode="decimal" aria-label="Half kPa"><button class="orange" type="button">Half</button></article>
-          <article class="cal" data-cal="full"><h3>Full</h3><p class="hint">Full clench</p><strong>–</strong><input inputmode="decimal" aria-label="Full kPa"><button class="orange" type="button">Full</button></article>
-        </div>
-        <p class="kicker" style="margin-top:14px">Calculated cutoff</p>
-        <p class="cutoff-line"><strong id="calc-cutoff">–</strong><span>kPa</span></p>
-        <input id="cutoff-edit" class="cutoff-edit" inputmode="decimal" aria-label="Cutoff kPa" placeholder="Type a cutoff">
-        <p class="hint">Each button saves one instant reading — the latest sample at the moment you press it, not an average. Values can also be typed in manually. Cutoff starts halfway between half and full.</p>
-      </article>
-
-      <button id="continue-play" class="go" type="button">Continue to Play →</button>
-    </section>
-
-    <p id="footer" class="foot">CONCEPT D · HYBRID</p>
-    <div id="include-sheet" class="sheet" hidden>
-      <button id="include-backdrop" class="sheet-backdrop" type="button" aria-label="Close pattern list"></button>
-      <div class="sheet-panel" role="dialog" aria-modal="true" aria-labelledby="include-title">
-        <header class="sheet-head">
-          <h2 id="include-title">Random includes</h2>
-          <p id="include-count" class="hint"></p>
-        </header>
-        <div id="include-list" class="include-list"></div>
-        <p class="hint sheet-note">If none are ticked, Random uses every pattern.</p>
-        <footer class="sheet-actions">
-          <button id="include-all" type="button">Select all</button>
-          <button id="include-none" type="button">None</button>
-          <button id="include-done" class="orange" type="button">Done</button>
-        </footer>
+  <header class="mast">
+    <div class="wrap topbar">
+      <a href="/" class="brand"><i data-icon="brand"></i>CTMP</a>
+      <nav aria-label="Session">
+        <a href="/solo/" aria-current="page"><i data-icon="solo"></i>Solo</a>
+        <a href="/remote/"><i data-icon="relay"></i>Relay</a>
+      </nav>
+      <div class="cluster tools">
+        <a id="demo-link" class="button" href="?test=1"><i data-icon="eye"></i><span id="demo-label">Try demo</span></a>
+        <button id="setup" aria-label="Device setup" class="iconMobile"><i data-icon="settings"></i><span>Devices</span></button>
       </div>
     </div>
-  </div>
-  <script type="module" src="./app.js?v=20261109-4"></script>
+  </header>
+  <main class="wrap">
+    <div class="intro">
+      <div class="cluster"><h1>Solo <em>session</em></h1><span class="chip sim" id="test-badge" hidden>Demo</span></div>
+      <div class="links">
+        <button id="toy-link"><i data-icon="bluetooth"></i><span id="toy-name">Opossum</span><span class="dot"></span><span id="toy-state">Connect</span></button>
+        <button id="civet-link"><i data-icon="solo"></i>Civet<span class="dot"></span><span id="civet-state">Connect</span></button>
+      </div>
+    </div>
+    <p id="notice" class="notice" role="status"></p>
+    <div class="layout">
+      <div class="monitor stack">
+        <section class="card" aria-label="Session monitor">
+          <div class="art">
+            <canvas id="silk" data-scene="dial" aria-hidden="true"></canvas>
+            <div class="line artcap">
+              <div class="cluster"><i data-icon="heart"></i><span id="signal-title">Arousal</span></div>
+              <span class="chip" id="phase"><i class="dot"></i><span id="phase-name">Standby</span></span>
+            </div>
+            <div class="dial">
+              <svg viewBox="0 0 300 300" aria-hidden="true">
+                <defs>
+                  <linearGradient id="hot"><stop stop-color="#b98dff"/><stop offset=".48" stop-color="#fa63b4"/><stop offset="1" stop-color="#ff956e"/></linearGradient>
+                  <radialGradient id="glass"><stop stop-color="#211321"/><stop offset=".82" stop-color="#160e19"/><stop offset="1" stop-color="#281123"/></radialGradient>
+                </defs>
+                <circle cx="150" cy="150" r="134" fill="url(#glass)" stroke="#ffbccc22"/>
+                <circle cx="150" cy="150" r="105" fill="none" stroke="#ffbccc18"/>
+                <g fill="none" transform="rotate(130 150 150)">
+                  <circle cx="150" cy="150" r="143" stroke="url(#hot)" stroke-width="2" pathLength="360" stroke-dasharray="280 80" opacity=".46"/>
+                  <circle cx="150" cy="150" r="119" stroke="#4f324d" stroke-width="11" pathLength="360" stroke-dasharray="1 2.5" id="ticks"/>
+                  <circle cx="150" cy="150" r="132" pathLength="360" stroke="#432739" stroke-width="5" stroke-linecap="round" stroke-dasharray="280 80"/>
+                </g>
+                <path id="arc" d="M65.15 251.12 A132 132 0 1 1 234.85 251.12" stroke="url(#hot)" stroke-width="6" stroke-linecap="round" fill="none" pathLength="100" stroke-dasharray="0 101"/>
+                <circle id="pin" cx="65.15" cy="251.12" r="5.5" fill="#fff6f9" stroke="#ff6fac" stroke-width="2"/>
+              </svg>
+              <div class="dial-core">
+                <i data-icon="solo"></i>
+                <div id="dial-value"><small>Standby</small></div>
+                <span id="dial-caption">Waiting for Civet</span>
+              </div>
+              <span id="measure">Civet offline</span>
+            </div>
+          </div>
+          <div class="stats">
+            <div><span><i data-icon="time"></i>Elapsed</span><b id="duration">00:00</b></div>
+            <div><span><i data-icon="heart"></i>Edges</span><b id="edges">0</b></div>
+            <div><span><i data-icon="target"></i>Last build</span><b id="last">—</b></div>
+          </div>
+        </section>
+        <section class="card output panel">
+          <div class="line">
+            <div class="cluster"><i data-icon="wave"></i><span id="pattern-now">Waiting to start</span></div>
+            <div class="cluster traces"><span id="trace-name">A</span><b id="a">0%</b><span id="b-label">B</span><b id="b">0%</b></div>
+          </div>
+          <svg viewBox="0 0 500 56" preserveAspectRatio="none" aria-label="Requested power over the last ten seconds" role="img">
+            <path d="M0 4H500M0 28H500M0 52H500" stroke="#ffffff15" stroke-dasharray="3 4"/>
+            <path class="trace" id="trace-a"/><path class="trace" id="trace-b"/>
+          </svg>
+          <p id="decision" class="meta"></p>
+          <div id="stroke-row" class="pair" hidden><button id="shorter">Stroke −</button><button id="longer">Stroke +</button></div>
+        </section>
+      </div>
+      <section class="card panel controls stack">
+        <div class="line"><h2>Session controls</h2><button class="plain" id="patterns"><i data-icon="wave"></i><span id="pattern-count">Patterns</span></button></div>
+        <div class="segment">
+          <button id="adaptive" aria-pressed="true"><i data-icon="shine"></i>Adaptive</button>
+          <button id="manual" aria-pressed="false"><i data-icon="hand"></i>Manual</button>
+        </div>
+        <div id="styles">
+          <h3>Play style</h3>
+          <div class="styles">
+            <button data-style="silk"><i data-icon="silk"></i>Slow burn</button>
+            <button data-style="tease"><i data-icon="tease"></i>Tease</button>
+            <button data-style="wild"><i data-icon="wild"></i>Wildcard</button>
+          </div>
+          <p class="meta" id="style-tip"></p>
+        </div>
+        <div id="manual-settings" class="stack" hidden>
+          <label>Pattern<select id="pattern"></select></label>
+          <label class="cluster"><input type="checkbox" id="use-civet" checked>Use Civet cutoff</label>
+          <p class="meta" id="manual-tip"></p>
+        </div>
+        <div class="divider">
+          <div class="line"><label id="power-label" for="power">Power limit</label><strong id="power-read"></strong></div>
+          <input type="range" min="0" max="100" id="power">
+          <div class="line scale"><span>0%</span><span id="cap-read"></span></div>
+        </div>
+        <div class="line" id="cut-row">
+          <label for="cut">Civet cutoff <small>(kPa)</small></label>
+          <div class="step"><button id="lower" aria-label="Lower cutoff by 0.1 kPa">−</button><input id="cut" type="number" step="0.01" inputmode="decimal" placeholder="—"><button id="higher" aria-label="Raise cutoff by 0.1 kPa">+</button></div>
+        </div>
+        <div class="line" id="rest-row">
+          <label for="min">Cooldown <small>(sec)</small></label>
+          <div class="cluster bounds"><input type="number" id="min" aria-label="Minimum cooldown in seconds" min="1" max="600" inputmode="numeric"><span>to</span><input type="number" id="max" aria-label="Maximum cooldown in seconds" min="1" max="600" inputmode="numeric"></div>
+        </div>
+        <label class="line" id="limit">Session length<select id="minutes">
+          <option value="5">5 min</option><option value="10">10 min</option><option value="15">15 min</option><option value="20">20 min</option><option value="30">30 min</option><option value="45">45 min</option><option value="60">60 min</option>
+        </select></label>
+        <div id="actions" class="actionbar">
+          <button class="primary" id="start"><i data-icon="play"></i><span>Start session</span></button>
+          <button class="stop" id="stop"><i data-icon="stop"></i>Stop</button>
+        </div>
+      </section>
+      <section class="card panel stack simulation" id="simulator" hidden>
+        <div class="line"><h2>Simulated Civet</h2><label class="cluster"><input type="checkbox" checked id="simulate">Auto signal</label></div>
+        <div class="cluster"><input aria-label="Simulated pressure" type="range" id="pressure" step=".01" min="18" max="24"><button id="edge">Simulate edge</button></div>
+      </section>
+    </div>
+    <p class="foot" id="foot">Use a live Civet reading to start Adaptive. Keep this tab visible during play.</p>
+  </main>
+  <dialog id="devices" aria-labelledby="setup-title">
+    <div class="line"><h2 id="setup-title">Device setup</h2><button class="icon" data-close aria-label="Close setup"><i data-icon="close"></i></button></div>
+    <div class="stack panel">
+      <p class="meta" id="device-info">Choose your toy and pair Civet. This browser remembers your settings.</p>
+      <div class="line device">
+        <select aria-label="Toy" id="toy"><option value="opossum">Opossum</option><option value="lush">Lush Mini</option><option value="vacuglide">VacuGlide 2.0</option></select>
+        <button id="connect-toy">Connect</button>
+      </div>
+      <div id="cloud" class="stack" hidden>
+        <label>Autoblow device token<input id="token" type="password" autocomplete="off" spellcheck="false"></label>
+        <label class="cluster"><input type="checkbox" id="remember">Remember token on this browser</label>
+        <small>Speed and stroke use the Autoblow cloud. Network delays can delay a stop. Keep the physical controls within reach.</small>
+      </div>
+      <div>
+        <div class="line"><label for="ceiling">Hardware ceiling</label><strong id="ceiling-read"></strong></div>
+        <input type="range" id="ceiling" min="5" max="100">
+        <p class="meta" id="cap-info"></p>
+      </div>
+      <div class="divider line"><h3>Civet <small id="live-reading"></small></h3><button id="connect-civet">Connect</button></div>
+      <p class="meta">Hold each position and tap Capture, or enter the pressure in kPa. Half and Full set the initial cutoff.</p>
+      <button class="plain" id="from-relay" hidden>Copy saved readings from Relay</button>
+      <div id="calibration"></div>
+      <div class="line"><span>Cutoff <b id="cal-cut"></b></span><button class="plain" id="midpoint">Use midpoint</button></div>
+      <p role="status" id="pair-note" class="notice"></p>
+      <button class="primary done" data-close>Done</button>
+    </div>
+  </dialog>
+  <dialog id="library" aria-labelledby="pool-title">
+    <div class="line"><h2 id="pool-title">Pattern selection</h2><button class="icon" data-close aria-label="Close patterns"><i data-icon="close"></i></button></div>
+    <div class="stack panel">
+      <p class="meta">Adaptive and manual shuffle use only the patterns you tick.</p>
+      <div class="line"><button id="all">Select all</button><span id="count"></span><button id="none">Clear</button></div>
+      <div id="list"></div><button class="primary done" data-close>Done</button>
+    </div>
+  </dialog>
 </body>
 </html>

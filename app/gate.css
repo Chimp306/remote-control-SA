@@ -2,24 +2,27 @@
   --bg: #0b0a0f;
   --panel: #16131c;
   --panel-2: #1f1b26;
-  --ink: #f4efe7;
-  --muted: #9a9186;
+  --ink: #fcf6fc;
+  --muted: #bcb0c3;
   --line: #2d2836;
-  --accent: #2fbf86;
+  --accent: #ff82a4;
   --shadow: 0 18px 40px #00000066;
   color-scheme: dark;
 }
 * { box-sizing: border-box; }
 html, body { margin: 0; min-height: 100%; background: var(--bg); color: var(--ink); }
 body {
-  font: 16px/1.45 "Sora", "Avenir Next", "Segoe UI", sans-serif;
+  font: 16px/1.45 -apple-system,BlinkMacSystemFont,"Segoe UI",Arial,sans-serif;
+  background: radial-gradient(ellipse at 25% 10%, #38132885, transparent 55%), radial-gradient(ellipse at 80% 65%, #2e124677, transparent 50%);
+  min-height: 100svh;
   padding: max(16px, env(safe-area-inset-top)) 16px max(24px, env(safe-area-inset-bottom));
 }
 #app, .shell { max-width: 430px; margin: 0 auto; }
+#app { padding-top: clamp(1rem, 11vh, 7rem); }
 .shell { display: grid; gap: 18px; }
 .brand { display: flex; align-items: baseline; justify-content: space-between; padding: 6px 2px; }
 .brand h1, h1 { margin: 0; font-size: 1.35rem; letter-spacing: 0.14em; }
-.brand small, .eyebrow { color: var(--muted); letter-spacing: 0.14em; text-transform: uppercase; font-size: 0.72rem; }
+.brand small, .eyebrow { color: var(--muted); letter-spacing: 0.14em; text-transform: uppercase; font-size: 0.8rem; }
 h2 { margin: 0 0 8px; font-size: 1.2rem; }
 .panel {
   background: linear-gradient(180deg, var(--panel-2), var(--panel));
@@ -55,7 +58,7 @@ input {
   text-decoration: none;
   text-align: left;
 }
-.button-primary { background: var(--accent); color: #04281a; text-align: center; }
+.button-primary { background: var(--accent); color: #2d081a; text-align: center; }
 .menu { display: grid; gap: 10px; }
 .menu-link b { font-size: 1.05rem; letter-spacing: 0.12em; }
 .menu-link span { color: var(--muted); font-size: 0.86rem; font-weight: 450; }
@@ -76,3 +79,14 @@ textarea {
 .freq-date { font-weight: 700; }
 .freq-note { margin: 0; white-space: pre-wrap; word-break: break-word; }
 form .button { width: 100%; }
+
+.button,.menu-link { cursor: pointer; align-content:center; border:1px solid var(--line); }
+.menu-link { background:linear-gradient(120deg,#271b29,#19141e); gap:.23rem; }
+.menu-link:first-child b { color:var(--accent); }
+.menu-link:nth-child(2) b { color:#cea4ff; }
+.menu-link:hover, .button:hover { border-color:var(--accent); }
+.button-primary { background:linear-gradient(110deg,#ff9ab4,#ff668e); }
+.note { font-size:.92rem; }
+[data-cover-status]:not(:empty) { color:#ffa1b5; margin-top:.8rem; }
+.brand h1 {display:flex;align-items:center;gap:.48rem;font-size:1.1rem}
+.brand h1::before {content:'';width:2rem;height:2rem;background:center/contain no-repeat url("data:image/svg+xml,%3Csvg width='32' height='32' viewBox='0 0 24 24' xmlns='http://www.w3.org/2000/svg'%3E%3Cpath fill='none' stroke='%23ff789e' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round' d='M2 12h3l2-6 3 13 4-16 3 14 2-5h3'/%3E%3C/svg%3E")}

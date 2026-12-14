@@ -12,7 +12,7 @@ test('a hidden tab continues and freeze, pagehide, or a blind resume stops', () 
   assert.equal(lifecycleDecision({ type: 'resume', stillRunning: true }), 'stop');
 });
 
-test('SUC still stops only when the page is frozen or leaving, and SOLO does not pause for a tab switch', () => {
+test('SUC still stops only when the page is frozen or leaving, and only adaptive SOLO pauses on a tab switch', () => {
   const suc = fs.readFileSync(new URL('../suc/index.html', import.meta.url), 'utf8');
   const solo = fs.readFileSync(new URL('../solo/app.js', import.meta.url), 'utf8');
   assert.match(suc, /lifecycleDecision/);
@@ -22,6 +22,7 @@ test('SUC still stops only when the page is frozen or leaving, and SOLO does not
   assert.match(solo, /new Worker/);
   assert.match(solo, /clock\.worker\.js/);
   assert.equal(solo.includes('visibilitychange'), false);
-  assert.equal(solo.includes('document.hidden'), false);
+  assert.match(solo, /onHidden\(.*if \(settings\.auto\) suspend/);
+  assert.match(solo, /hiddenDuringAuto = \(\) => settings\.auto && document\.visibilityState/);
   assert.match(solo, /addEventListener\('pagehide'/);
 });

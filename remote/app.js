@@ -1,3 +1,4 @@
+import { decorate, silk } from "../app/studio.js?v=14a";
 import { Session, toys, modes } from "./session.js?v=touch-mirror-1";
 import { DeviceManager } from "../solo2/devices.js";
 const $ = (id) => document.getElementById(id),
@@ -9,6 +10,17 @@ const inviteId = shortCode ? "ctmp-relay-" + inviteCode.toUpperCase() : inviteCo
 const demo = new URLSearchParams(location.search).get("preview"),
   preview = Object.hasOwn(toys, demo) && !isGuest;
 const receiverDemo = !isGuest && !preview && new URLSearchParams(location.search).get("demo") === "receiver";
+decorate();
+const padArt = silk($("padArt"));
+const mirrorArt = silk($("mirrorArt"));
+const timeText = seconds => [Math.floor(seconds / 60), seconds % 60].map(n => String(n).padStart(2,"0")).join(":");
+const put = (id, text) => { if ($(id).textContent !== text) $(id).textContent = text; };
+const setup = $("setupDialog");
+const visitor = isGuest || preview;
+document.body.classList.toggle("visitor", visitor);
+$("nav").hidden = $("hostTools").hidden = visitor;
+$("guestTools").hidden = !visitor;
+if (visitor) $("home").removeAttribute("href");
 let toy = preview ? demo : "opossum",
   owner = preview ? "preview" : "",
   peer = null,
@@ -38,7 +50,8 @@ $("mode").value = "Chase";
 const state = new Session(),
   keys = ["Zero", "Base", "Half", "Full"];
 const status = (s) => {
-  if ($("status").textContent !== s) $("status").textContent = s;
+  put("status", s);
+  if (setup.open) put("setupStatus",s);
 };
 const net = (s) => {
   $("network").textContent = s;
@@ -51,6 +64,7 @@ const dev = new DeviceManager({
     handlePressure();
   },
   onStatus(k, s) {
+    if (k === "civet" && s !== "connected") sensorTime = -Infinity;
     updateSetup();
     if (
       state.armed &&
@@ -71,17 +85,25 @@ function paintPad(sample) {
   const limit = sample?.powerLimit ?? 100;
   const power = Math.round(Math.min(setting, sample?.inputCeiling ?? 100) * limit / 100);
   $("powerFill").style.height = setting + "%";
-  $("padTitle").textContent = touching ? "Touch active" :
-    $("input").value === "motion" ? "Move up and down" : "Touch to set power";
-  $("padHint").textContent = !touching ? "Idle · 0% power" :
-    "Power setting · " + power + "%";
+  const motion = $("input").value === "motion";
+  const enabled = sample?.armed && !sample.held;
+  put("padTitle", !enabled ? sample?.held ? "Cooling down" : "Waiting for host" :
+    touching ? "Power · " + power + "%" : motion ? "Move up and down" : "Touch to set power");
+  put("padHint", !enabled ? sample?.held ? "Wait for the signal to settle" : "Control is off" :
+    touching ? "Release to stop" : motion ? "Move faster for more power" : "Slide up · release to stop");
+  $("myFinger").hidden = !active || keyDown;
+  if (active) {
+    $("myFinger").style.left = touchX * 100 + "%";
+    $("myFinger").style.top = (1 - pos) * 100 + "%";
+  }
+  padArt(active ? setting / 100 : 0, active ? 1 - pos : .5);
 }
 function clearTouch() {
   level = 0;
   pointer = null;
   keyDown = false;
   previousMotion = 0;
-  paintPad(null);
+  paintPad(snapshot);
   $("setPower").value = "0";
   $("setValue").value = "0%";
 }
@@ -101,9 +123,13 @@ function halt(reason) {
   owner = "";
   clearTouch();
   zero();
-  if (!isGuest && !preview) $("guest").hidden = true;
+  if (!visitor) {
+    $("guest").hidden = true;
+    $("guestStop").hidden = true;
+  }
   status(reason);
   updateSetup();
+  if (!visitor && !receiverDemo && conn?.open) net("Guest connected · control off");
 }
 function handlePressure() {
   if (state.pressure(pressure, cutoff, clock())) {
@@ -143,11 +169,27 @@ $("limitForm").onsubmit = (event) => {
   powerLimits[toy] = Math.max(0, Math.min(100, percent));
   $("maxValue").value = powerLimits[toy] + "%";
   if (!powerLimits[toy]) zero();
+  updateSetup();
 };
+$("limitRange").oninput = () => {
+  $("maxPower").value = $("limitRange").value;
+  $("limitForm").requestSubmit();
+};
+$("setup").onclick = $("devices").onclick = () => {
+  if (state.armed || visitor) return;
+  $("setupStatus").textContent = "";
+  setup.showModal();
+};
+$("done").onclick = $("closeSetup").onclick = () => setup.close();
 function updateSetup() {
+  $("limitRange").value = powerLimits[toy];
+  $("limitRange").style.setProperty("--p",powerLimits[toy] + "%");
   if (document.activeElement !== $("maxPower")) $("maxPower").value = powerLimits[toy];
   $("maxValue").value = powerLimits[toy] + "%";
-  $("devices").textContent =
+  $("devices").textContent = (dev.connected(toy) ? "" : "Set up · ") + toys[toy];
+  $("setup").disabled = $("devices").disabled = state.armed;
+  put("armLabel", state.armed ? owner === "self" ? "Local test" : "Guest enabled" : "Enable guest");
+  $("deviceStatus").textContent =
     toys[toy] +
     " · " +
     dev.status(toy) +
@@ -176,15 +218,20 @@ function arm(source) {
     return status(
       "A stop could not be confirmed. Check the device controls, then press Connect toy to confirm zero output.",
     );
-  if (!dev.connected(toy)) return status("Connect your selected toy first.");
+  if (!dev.connected(toy)) {
+    $("setup").click();
+    return status("Connect your selected toy first.");
+  }
   if (source === "self" && !dev.connected("civet")) {
     if (state.until)
       return status("Reconnect Civet to clear the active cooldown.");
+    setup.close();
     owner = source;
     state.arm();
     briefTestUntil = clock() + 5000;
     lastTick = clock();
     $("guest").hidden = false;
+    $("guestStop").hidden = false;
     updateSetup();
     status("Five-second toy test · output capped at 10%.");
     $("guest").scrollIntoView({ behavior: "smooth" });
@@ -205,16 +252,19 @@ function arm(source) {
   if (pressure >= cutoff)
     return status("Let the Civet reading fall below cutoff before starting.");
   if (source === "remote" && !receiverDemo && !conn?.open) return status("Waiting for a guest.");
+  setup.close();
   owner = source;
   state.arm();
   lastReply = clock();
   lastTick = clock();
   $("guest").hidden = source !== "self";
+  $("guestStop").hidden = source !== "self";
   updateSetup();
+  if (source === "remote" && !receiverDemo) net("Guest connected · control enabled");
   status(
     source === "self"
       ? "Local toy test enabled. Use the pad below."
-      : receiverDemo ? "Simulated guest playing · adjust your controls below." : "Guest control enabled.",
+      : receiverDemo ? "Simulated guest playing." : "Guest control enabled.",
   );
   if (source === "self") $("guest").scrollIntoView({ behavior: "smooth" });
 }
@@ -296,7 +346,17 @@ const reward = $("reward");
 $("rewardStop").hidden = isGuest || preview;
 $("rewardStop").onclick = () => {
   if (!isGuest && !preview) halt("Stopped by host.");
+  else if (isGuest) stopGuest();
 };
+function stopGuest() {
+  release();
+  if (isGuest && snapshot) {
+    action({type:"stop", epoch:snapshot.epoch});
+    $("pad").disabled = true;
+  }
+  else if (owner === "self") halt("Local test stopped.");
+}
+$("guestStop").onclick = stopGuest;
 function updateReward({edges, rest, played, armed}) {
   const newEdge = edges !== lastReward;
   lastReward = edges;
@@ -322,15 +382,22 @@ function render(s) {
   snapshot = s;
   lastSnapshot = clock();
   $("guestToy").textContent = toys[s.toy];
+  put("played", timeText(s.played || 0));
+  put("padStatus", !s.armed ? "Waiting" : s.held ? "Resting" : "Live");
+  $("padDot").classList.toggle("on",s.armed && !s.held);
+  $("statusDot").classList.toggle("on",s.armed);
+  $("guestStop").hidden = !(isGuest || owner === "self") || !s.armed;
+  $("rewardStop").hidden = preview;
+  $("previewEdge").disabled = s.held;
   $("edges").textContent = s.edges + (s.edges === 1 ? " edge" : " edges");
   $("bar").style.width = s.bar * 100 + "%";
   $("modeField").hidden = s.toy !== "opossum";
   $("minus").disabled = !s.armed || s.seconds <= 10;
   $("plus").disabled = !s.armed || s.seconds >= 90;
   $("seconds").textContent = s.seconds + "s";
-  $("message").textContent = s.held
+  put("message", s.held
     ? (s.rest ? "Cooldown · " + s.rest + "s" : "Waiting for the bar to settle")
-    : (s.armed ? "" : "Waiting for the host to enable control.");
+    : (s.armed ? "Change how long the next cooldown lasts." : "Waiting for the host to enable control."));
   $("powerForm").querySelector("button").disabled = $("pad").disabled = $("setPower").disabled = !s.armed || s.held;
   paintPad(s);
 }
@@ -347,6 +414,10 @@ function receive(d, source) {
     return;
   }
   if (source !== owner || !state.armed) return;
+  if (d.type === "stop" && d.epoch === state.epoch) {
+    halt("Stopped by guest. Enable control again when ready.");
+    return;
+  }
   if (d.type === "time" && [-1, 1].includes(d.delta)) {
     state.cooldown(state.seconds + d.delta);
     return;
@@ -394,8 +465,18 @@ function closeRoom(message) {
   $("sharing").hidden = true;
   $("url").value = "";
   $("invite").disabled = false;
+  $("invite").hidden = false;
   if (owner === "remote" || isGuest) halt(message);
   if (isGuest) {
+    put("padTitle","Connection closed");
+    put("padHint","Reopen your guest link");
+    $("minus").disabled = $("plus").disabled = true;
+    $("guestStop").hidden = true;
+    $("statusDot").classList.remove("on");
+    $("padDot").classList.remove("on");
+    put("padStatus","Offline");
+    put("message",message);
+    $("bar").style.width = "0%";
     $("setPower").disabled = true;
     snapshot = null;
     drawChannels(null);
@@ -475,6 +556,7 @@ function startPeer(host, attempt = 0) {
       if (host) {
         $("url").value = location.origin + "/" + code;
         $("sharing").hidden = false;
+        $("invite").hidden = true;
         net("Invite ready · waiting for guest");
       } else wire(p.connect(inviteId, { reliable: true }), false);
     });
@@ -567,19 +649,25 @@ function tick() {
     const contact = owner === "remote" && state.armed && !s.held &&
       state.touching && now - state.lastInput <= 650;
     $("fingerDot").hidden = !contact;
+    const hasSignal = now - sensorTime <= 1500 && dev.connected("civet");
+    const guestHere = receiverDemo || !!conn?.open;
+    $("statusDot").classList.toggle("on",s.armed);
+    $("hostFocus").hidden = contact;
+    put("hostCue",s.held ? s.rest ? "Cooldown · " + s.rest + "s" : "Waiting to settle" :
+      s.armed ? owner === "self" ? "Testing locally" : "Ready for touch" :
+      guestHere ? "Guest connected" : "Waiting for a guest");
+    $("touchLevel").style.height = contact ? state.position * 100 + "%" : "0%";
+    if (!visitor) mirrorArt(contact ? state.level / 100 : 0, contact ? 1 - state.position : .5);
+    put("time",timeText(s.played));
+    put("kpa",hasSignal ? pressure.toFixed(2) + " kPa" : "—");
     $("touchState").textContent = contact ? "Touching" : "No touch";
     if (contact) {
       $("fingerDot").style.left = state.touchX * 100 + "%";
       $("fingerDot").style.top = (1 - state.position) * 100 + "%";
     }
-    $("hostBar").style.width = s.bar * 100 + "%";
+    $("hostBar").style.width = (hasSignal ? s.bar : 0) * 100 + "%";
     $("activity").textContent =
-      (owner === "self"
-        ? "Local test"
-        : owner === "remote"
-          ? "Guest"
-          : "Idle") +
-      " · " +
+      (owner === "self" ? "Local test · " : "") +
       (s.held
         ? "Cooldown " + s.rest + "s"
         : s.armed
@@ -592,14 +680,16 @@ function tick() {
               "%"
             : "Control " + Math.round(s.a) + "%"
           : "Output stopped");
-    $("hostEdge").textContent =
-      s.edges + (s.edges === 1 ? " edge" : " edges");
+    put("hostEdge",String(s.edges));
     $("reading").textContent =
       now - sensorTime <= 1500
         ? "Live pressure · " + pressure.toFixed(2) + " kPa"
         : "Waiting for Civet";
     if (owner === "self" || preview) render(s);
-    if (conn?.open) send({ ...s, armed: s.armed && owner === "remote" });
+    // Pairing alone does not grant visibility into live pressure or local tests.
+    if (conn?.open) send(owner === "remote" && s.armed ? s : {
+      ...s, armed:false, bar:0, a:0, b:0, rest:0, held:false, edges:0, played:0,
+    });
   }
   lastTick = now;
   if (pointer !== null || keyDown || ($("input").value === "float" && level > 0)) {
@@ -661,7 +751,7 @@ $("input").onchange = () => {
   const fixed = $("input").value === "float";
   $("pad").hidden = fixed;
   $("fixedPower").hidden = !fixed;
-  paintPad(null);
+  paintPad(snapshot);
 };
 $("powerForm").onsubmit = (event) => {
   event.preventDefault();
@@ -759,7 +849,7 @@ for (const k of keys) {
   $("captures").append(b);
 }
 try {
-  const v = !receiverDemo && JSON.parse(localStorage.getItem("relay.cal.v1"));
+  const v = !visitor && !receiverDemo && JSON.parse(localStorage.getItem("relay.cal.v1"));
   if (v?.calibration && Number.isFinite(v.cutoff)) {
     calibration = v.calibration;
     cutoff = v.cutoff;
@@ -773,7 +863,8 @@ if (isGuest || preview) {
   $("host").hidden = true;
   $("guest").hidden = false;
   $("pad").disabled = true;
-  $("title").textContent = "Guest controls";
+  $("title").innerHTML = "Guest <em>controls</em>";
+  paintPad(null);
   $("role").textContent = preview ? "Guest preview" : "Guest console";
   if (preview) {
     calibration = { Base: 0 };
@@ -788,10 +879,14 @@ if (isGuest || preview) {
 }
 if (receiverDemo) {
   $("role").textContent = "Receiver simulation";
-  $("title").textContent = "Your simulated session";
+  $("title").insertAdjacentHTML("afterend", "<span class='chip sim'>Demo</span>");
+  $("title").nextElementSibling.classList.add("demoBadge");
+  $("receiverDemoLink").href = "./";
+  $("receiverDemoLink").querySelector("span").textContent = "Exit demo";
+  $("pairing").hidden = $("testNote").hidden = true;
   $("accessTitle").textContent = "Simulated guest";
-  $("inviteHint").textContent = "A simulated guest moves the slider and changes patterns. You control the power limit and Civet cutoff.";
-  for (const id of ["invite", "connectToy", "connectCivet", "self", "receiverDemoLink"]) $(id).hidden = true;
+  $("inviteHint").textContent = "Try changing the power limit or cutoff as your simulated guest plays.";
+  for (const id of ["invite", "connectToy", "connectCivet", "self"]) $(id).hidden = true;
   $("invite").disabled = true;
   calibration = {Zero: 0, Base: 2, Half: 8, Full: 18};
   cutoff = 13;
@@ -800,9 +895,9 @@ if (receiverDemo) {
   await dev.connect(toy);
   await dev.connect("civet");
   dev.setFakePressure(2);
-  net("Simulated guest connected");
+  $("network").hidden = true;
   arm("remote");
-  $("accessTitle").scrollIntoView({block:"start"});
+
 }
 function leave() {
   release();
@@ -815,7 +910,24 @@ window.addEventListener("pagehide", leave);
 document.addEventListener("keydown", (e) => {
   if (e.key === "Escape") {
     release();
-    if (!isGuest && !preview) halt("Stopped.");
+    if (isGuest) stopGuest();
+    else if (!preview) halt("Stopped.");
   }
 });
+const phone = matchMedia("(max-width: 780px)");
+const feedback = document.querySelector(".feedback");
+const signal = $("bar").parentElement.parentElement;
+const hostLayout = document.querySelector("#host .layout");
+const guestLayout = document.querySelector("#guest .layout");
+function dock() {
+  $("hostActions").classList.toggle("mobileDock",phone.matches);
+  $("guestStop").classList.toggle("mobileDock",phone.matches);
+  signal.classList.toggle("signalTop",phone.matches);
+  (phone.matches ? hostLayout : document.querySelector(".control")).append($("hostActions"));
+  (phone.matches ? guestLayout : feedback).append($("guestStop"));
+  if (phone.matches) guestLayout.prepend(signal);
+  else feedback.firstElementChild.after(signal);
+}
+phone.addEventListener("change",dock);
+dock();
 setInterval(tick, 100);

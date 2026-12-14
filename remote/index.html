@@ -1,172 +1,160 @@
 <!doctype html>
 <html lang="en">
-  <head>
-    <meta charset="utf-8" />
-    <meta name="viewport" content="width=device-width,initial-scale=1" />
-    <meta name="referrer" content="no-referrer" />
-    <meta name="robots" content="noindex,nofollow" />
-    <meta name="theme-color" content="#102723" />
-    <title>Relay · CTMP</title>
-    <link rel="stylesheet" href="./style.css?v=touch-mirror-1" />
-    <script defer src="./peerjs.min.js"></script>
-    <script type="module" src="./app.js?v=touch-mirror-1"></script>
-  </head>
-  <body>
-    <header>
-      <b class="brand"><i aria-hidden="true">∿</i> Relay</b
-      ><span id="role">Host console</span>
-    </header>
-    <main>
-      <div class="intro">
-        <h1 id="title">Your session</h1>
-        <p id="status" role="status">
-          Connect your devices or explore the guest preview.
-        </p>
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="referrer" content="no-referrer">
+  <meta name="robots" content="noindex,nofollow,noarchive">
+  <meta name="theme-color" content="#0f0b13">
+  <title>Relay · CTMP</title>
+  <link rel="stylesheet" href="../app/studio.css?v=14a">
+  <link rel="stylesheet" href="./style.css?v=14a">
+  <script defer src="./peerjs.min.js"></script>
+  <script type="module" src="./app.js?v=14a"></script>
+</head>
+<body>
+  <header class="mast">
+    <div class="wrap topbar">
+      <a class="brand" id="home" href="/"><i data-icon="brand"></i>CTMP</a>
+      <nav id="nav" aria-label="Session">
+        <a href="/solo/"><i data-icon="solo"></i>Solo</a>
+        <a href="/remote/" aria-current="page"><i data-icon="relay"></i>Relay</a>
+      </nav>
+      <div class="cluster tools" id="hostTools">
+        <a class="button" id="receiverDemoLink" href="?demo=receiver"><i data-icon="eye"></i><span>Try demo</span></a>
+        <button id="setup" aria-label="Device setup" class="iconMobile"><i data-icon="settings"></i><span>Devices</span></button>
       </div>
-      <section id="host">
-        <div class="layout">
+      <div class="cluster" id="guestTools" hidden><i data-icon="relay"></i><span id="role">Guest console</span></div>
+    </div>
+  </header>
+  <main class="wrap">
+    <div class="intro">
+      <h1 id="title">Relay <em>session</em></h1>
+      <div class="cluster connection"><i class="dot" id="statusDot"></i><p id="status" role="status">Connect your devices, then invite your guest.</p></div>
+    </div>
+    <section id="host">
+      <div class="layout">
+        <div class="stack monitor">
           <div class="card">
-            <h2>Device setup</h2>
-            <label
-              >Stimulation device<select id="toy">
-                <option value="opossum">Opossum</option>
-                <option value="lush">Lovense Lush Mini</option>
-                <option value="vacuglide">VacuGlide 2.0</option>
-              </select></label
-            ><label id="tokenField" hidden
-              >Autoblow device token<input
-                type="password"
-                id="token"
-                autocomplete="off"
-            /></label>
-            <div class="pair">
-              <button id="connectToy">Connect toy</button
-              ><button id="connectCivet">Connect Civet</button>
-            </div>
-            <p class="meta" id="devices"></p>
-            <h3>Civet calibration</h3>
-            <p class="meta">
-              Hold each position and tap its button to capture the live reading.
-            </p>
-            <div id="captures"></div>
-            <p class="meta" id="reading">Waiting for Civet</p>
-
-          </div>
-          <div class="card">
-            <h2 id="accessTitle">Guest access</h2>
-            <p id="inviteHint">
-              Share a private link, then enable control when your guest arrives.
-            </p>
-            <button class="primary" id="invite">Create guest link</button>
-            <div id="sharing" hidden>
-              <label>Guest link<input id="url" readonly /></label>
-              <div class="pair">
-                <button id="copy">Copy link</button
-                ><button id="revoke">End invite</button>
+            <figure id="padMirror">
+              <figcaption class="line"><span class="cluster"><i data-icon="hand"></i>Guest touch</span><span class="chip" id="touchState">No touch</span></figcaption>
+              <div class="art mirrorSurface">
+                <canvas id="mirrorArt" aria-hidden="true"></canvas>
+                <div class="axis" aria-hidden="true"><span>100</span><span>75</span><span>50</span><span>25</span><span>0</span></div>
+                <div class="glow" id="touchLevel"></div>
+                <div class="focus" id="hostFocus"><i data-icon="relay"></i><span id="hostCue">Waiting for a guest</span></div>
+                <i id="fingerDot" hidden></i>
               </div>
-            </div>
-            <p id="network" role="status">No open invite</p>
-            <div class="pair">
-              <button id="arm">Enable guest</button
-              ><button class="stop" id="stop">Stop</button>
-            </div>
-            <form id="limitForm" class="percentForm">
-              <label for="maxPower">Max toy power</label>
-              <div><input id="maxPower" type="number" inputmode="numeric" min="0" max="100" step="1" required value="100"><span>%</span><button type="submit">Apply</button></div>
-              <small>Active: <output id="maxValue">100%</output></small>
-            </form>
-            <small>Share of the selected toy’s power range.</small>
-            <label for="cutoff">Civet edge cutoff (kPa)</label>
-            <div class="cutoffStep"><button id="cutLess" aria-label="Lower cutoff by 0.1 kPa">−</button><input id="cutoff" type="number" step=".1"><button id="cutMore" aria-label="Raise cutoff by 0.1 kPa">+</button></div>
-            <button class="plain" id="mid">Use half/full midpoint</button>
-            <h3>Guest activity</h3>
-            <figure id="padMirror"><figcaption>Guest touch pad <span id="touchState">No touch</span></figcaption>
-              <div class="mirrorSurface"><i id="fingerDot" hidden></i></div>
             </figure>
-            <p id="activity">Idle</p>
-            <div class="meter"><i id="hostBar"></i></div>
-            <p id="hostEdge" aria-live="polite"></p><label for="hostTease">Tease meter</label><progress class="tease" id="hostTease" max="1" value="0"></progress>
-            <h3>Try the controls</h3>
-            <div class="pair">
-              <button id="self">Test my toy</button
-              ><a
-                id="preview"
-                href="?preview=opossum"
-                target="_blank"
-                rel="noopener"
-                >Guest preview</a
-              >
+            <div class="stats">
+              <div><span><i data-icon="time"></i>Elapsed</span><b id="time">00:00</b></div>
+              <div><span><i data-icon="heart"></i>Edges</span><b id="hostEdge">0</b></div>
+              <div><span><i data-icon="target"></i>Live pressure</span><b id="kpa">—</b></div>
             </div>
-            <a id="receiverDemoLink" href="?demo=receiver">Receiver simulation</a>
-            <p class="meta">
-              Toy test uses your connected devices. Guest preview simulates both
-              devices.
-            </p>
+          </div>
+          <div class="card panel stack meters">
+            <div class="line"><h2>Live activity</h2><p class="meta" id="activity">Output stopped</p></div>
+            <div><div class="line"><label>Arousal</label><i data-icon="heart"></i></div><div class="meter"><i id="hostBar"></i></div></div>
+            <div><label for="hostTease">Tease meter</label><progress class="tease" id="hostTease" max="1" value="0"></progress></div>
           </div>
         </div>
-      </section>
-      <section id="guest" hidden>
-        <div class="card">
-          <div class="line">
-            <h2 id="guestToy">Controller</h2>
-            <strong id="edges">0 edges</strong>
+        <section class="card panel stack control">
+          <div class="line"><h2 id="accessTitle">Guest access</h2><a class="plain button" id="preview" href="?preview=opossum" target="_blank" rel="noopener"><i data-icon="eye"></i>Guest preview</a></div>
+          <p class="meta" id="inviteHint">Share a link. You decide when your guest can take control.</p>
+          <button id="invite"><i data-icon="link"></i>Create guest link</button>
+          <div id="sharing" class="stack" hidden>
+            <input aria-label="Guest link" id="url" readonly>
+            <div class="pair"><button id="copy"><i data-icon="copy"></i>Copy link</button><button id="revoke">End invite</button></div>
           </div>
-          <label>Arousal</label>
-          <div class="meter"><i id="bar"></i></div>
-          <label for="guestTease">Tease meter</label><progress class="tease" id="guestTease" max="1" value="0"></progress>
-          <p class="edge" id="message" aria-live="polite">
-            Ready when you are.
-          </p>
-          <div class="pair">
-            <label
-              >Input<select id="input">
-                <option value="slider" selected>Hold slider</option>
-                <option value="motion">Motion pad</option>
-                <option value="float">Set &amp; hold</option>
-              </select></label
-            ><label id="modeField"
-              >Patterns<select id="mode"></select></label
-            >
+          <p id="network" class="meta" role="status">No open invite</p>
+          <div class="divider stack">
+            <div class="line"><h2>Host controls</h2><button id="devices" class="plain">Set up devices</button></div>
+            <form id="limitForm">
+              <div class="line"><label for="maxPower">Max toy power</label><strong><output id="maxValue">100%</output></strong></div>
+              <input type="range" min="0" max="100" value="100" id="limitRange" aria-label="Adjust power limit">
+              <div class="line"><small>Share of the toy’s range</small><div class="cluster percent"><input id="maxPower" type="number" inputmode="numeric" min="0" max="100" step="1" required value="100"><span>%</span><button type="submit">Apply</button></div></div>
+            </form>
+            <div>
+              <div class="line">
+                <label for="cutoff">Civet cutoff <small>(kPa)</small></label>
+                <div class="step"><button id="cutLess" aria-label="Lower cutoff by 0.1 kPa">−</button><input id="cutoff" type="number" step=".01" inputmode="decimal"><button id="cutMore" aria-label="Raise cutoff by 0.1 kPa">+</button></div>
+              </div>
+              <button class="plain" id="mid">Use half/full midpoint</button>
+            </div>
           </div>
-          <figure id="channels" hidden>
-            <figcaption><strong>Channel levels</strong><span>Last 6 seconds</span></figcaption>
-            <svg viewBox="0 0 300 66" preserveAspectRatio="none" role="img" aria-label="Commanded strength over time, newest at the right">
-              <path class="grid" d="M0 3H300 M0 33H300 M0 63H300" />
-              <path id="traceA" /><path id="traceB" />
-            </svg>
-            <div class="channelKey"><span>Channel A <output id="levelA">0%</output></span><span>Channel B <output id="levelB">0%</output></span></div>
-          </figure>
-          <button id="pad" aria-label="Power control pad">
-            <span id="padTitle">Touch to set power</span
-            ><small id="padHint">Idle · 0% power</small
-            ><i id="powerFill" aria-hidden="true"></i>
+          <div class="actionbar" id="hostActions"><button id="arm" class="primary"><i data-icon="power"></i><span id="armLabel">Enable guest</span></button><button class="stop" id="stop"><i data-icon="stop"></i>Stop</button></div>
+        </section>
+      </div>
+    </section>
+    <section id="guest" hidden>
+      <div class="layout">
+        <div class="card padCard">
+          <div class="line controller">
+            <h2 class="cluster"><i data-icon="wave"></i><span id="guestToy">Controller</span></h2>
+            <span class="chip"><i class="dot" id="padDot"></i><span id="padStatus">Waiting</span></span>
+          </div>
+          <button id="pad" class="art" disabled aria-label="Power control pad">
+            <canvas id="padArt" aria-hidden="true"></canvas>
+            <span class="axis" aria-hidden="true"><span>100</span><span>75</span><span>50</span><span>25</span><span>0</span></span>
+            <i id="powerFill" class="glow" aria-hidden="true"></i>
+            <span class="focus"><i data-icon="hand"></i><span id="padTitle">Touch to set power</span><small id="padHint">Idle · 0% power</small></span>
+            <i id="myFinger" hidden></i>
           </button>
-          <div id="fixedPower" hidden>
-            <form id="powerForm" class="percentForm">
+          <div id="fixedPower" class="panel stack" hidden>
+            <form id="powerForm" class="stack">
               <label for="setPower">Set &amp; hold power</label>
-              <div><input id="setPower" type="number" inputmode="numeric" min="0" max="100" step="1" required value="0" disabled><span>%</span><button type="submit" disabled>Apply</button></div>
-              <small>Active: <output id="setValue">0%</output></small>
+              <div class="cluster percent"><input id="setPower" type="number" inputmode="numeric" min="0" max="100" step="1" required value="0" disabled><span>%</span><button type="submit" disabled>Apply</button></div>
+              <small>Active <output id="setValue">0%</output></small>
             </form>
             <small>Power holds until you change it. Each edge resets it to zero.</small>
           </div>
-          <div class="line">
-            <span>Edge cooldown</span>
-            <div class="step">
-              <button id="minus" aria-label="Shorten cooldown">−</button
-              ><output id="seconds">15s</output
-              ><button id="plus" aria-label="Extend cooldown">+</button>
-            </div>
+          <div class="pair choices">
+            <label>Input<select id="input"><option value="slider">Hold slider</option><option value="motion">Motion pad</option><option value="float">Set &amp; hold</option></select></label>
+            <label id="modeField">Patterns<select id="mode"></select></label>
           </div>
-          <button id="previewEdge" hidden>Preview next edge</button>
         </div>
-      </section>
-    </main>
-    <dialog id="reward" aria-labelledby="rewardCount">
-      <span class="rewardStar" aria-hidden="true">✦</span>
-      <strong id="rewardCount"></strong>
+        <div class="card panel stack feedback">
+          <div class="line"><h2>Live response</h2><span class="cluster"><i data-icon="time"></i><span id="played">00:00</span></span></div>
+          <div><div class="line"><label>Arousal</label><i data-icon="heart"></i></div><div class="meter"><i id="bar"></i></div></div>
+          <div><div class="line"><label for="guestTease">Tease meter</label><strong id="edges">0 edges</strong></div><progress class="tease" id="guestTease" max="1" value="0"></progress></div>
+          <figure id="channels" class="divider" hidden>
+            <figcaption class="line"><span>Channel levels</span><small>Last 6 seconds</small></figcaption>
+            <svg viewBox="0 0 300 66" preserveAspectRatio="none" role="img" aria-label="Commanded strength over time, newest at the right">
+              <path class="grid" d="M0 3H300 M0 33H300 M0 63H300"/><path id="traceA"/><path id="traceB"/>
+            </svg>
+            <div class="channelKey cluster"><span>A <output id="levelA">0%</output></span><span>B <output id="levelB">0%</output></span></div>
+          </figure>
+          <div class="line divider"><span>Edge cooldown</span><div class="step"><button id="minus" aria-label="Shorten cooldown">−</button><output id="seconds">15s</output><button id="plus" aria-label="Extend cooldown">+</button></div></div>
+          <p id="message" class="meta" aria-live="polite">Waiting for the host to enable control.</p>
+          <button id="previewEdge" hidden><i data-icon="shine"></i>Preview next edge</button>
+          <button class="stop" id="guestStop" hidden><i data-icon="stop"></i>Stop session</button>
+        </div>
+      </div>
+    </section>
+  </main>
+  <dialog id="setupDialog" aria-labelledby="setupName">
+    <div class="line"><h2 id="setupName">Device setup</h2><button id="closeSetup" class="icon" aria-label="Close setup"><i data-icon="close"></i></button></div>
+    <div class="stack panel">
+      <label>Stimulation device<select id="toy"><option value="opossum">Opossum</option><option value="lush">Lovense Lush Mini</option><option value="vacuglide">VacuGlide 2.0</option></select></label>
+      <label id="tokenField" hidden>Autoblow device token<input type="password" id="token" autocomplete="off"></label>
+      <div class="pair" id="pairing"><button id="connectToy">Connect toy</button><button id="connectCivet">Connect Civet</button></div>
+      <p class="meta" id="deviceStatus"></p>
+      <div class="divider line"><h3>Civet calibration</h3><small id="reading">Waiting for Civet</small></div>
+      <small>Hold each position and tap its button to capture the live reading.</small>
+      <div id="captures" class="pair"></div>
+      <p id="setupStatus" class="meta" role="status"></p>
+      <button class="primary" id="done">Done</button>
+      <button id="self">Test my toy</button>
+      <small id="testNote">Toy test uses your connected devices. For simulated devices, use Guest preview.</small>
+    </div>
+  </dialog>
+  <dialog id="reward" aria-labelledby="rewardCount">
+    <div class="rewardArt"><i data-icon="shine"></i><strong id="rewardCount"></strong><small>Time to cool down</small></div>
+    <div class="panel stack">
       <div class="line"><span>Time played</span><b id="rewardPlayed">0:00</b></div>
       <div class="line"><span>Cooldown remaining</span><b id="rewardTime">0s</b></div>
-      <button class="stop" id="rewardStop" hidden>Stop session</button>
-    </dialog>
-  </body>
+      <button class="stop" id="rewardStop" hidden><i data-icon="stop"></i>Stop session</button>
+    </div>
+  </dialog>
+</body>
 </html>

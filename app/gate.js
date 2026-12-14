@@ -31,8 +31,8 @@ export function coverMarkup() {
     <main class="shell" data-screen="cover">
       <div class="brand"><h1>CTMP</h1><small>Menu</small></div>
       <section class="panel">
-        <h2>Continue</h2>
-        <p class="note">This cover only hides the menu on this screen. It is not an account login. Opening a section by its address does not ask for this code.</p>
+        <h2>Open menu</h2>
+        <p class="note">The code hides the menu on this screen. Direct links still open without it.</p>
         <form data-cover autocomplete="off">
           <label for="cover-code">Code</label>
           <input id="cover-code" name="cover-code" type="password" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="done">
@@ -48,7 +48,8 @@ export function menuMarkup() {
     <main class="shell" data-screen="menu">
       <div class="brand"><h1>CTMP</h1><small>Menu</small></div>
       <nav class="menu" aria-label="Sections">
-        <a class="menu-link" href="/solo/"><b>SOLO</b><span>Manual control</span></a>
+        <a class="menu-link" href="/solo/"><b>SOLO</b><span>Adaptive &amp; manual control</span></a>
+        <a class="menu-link" href="/remote/"><b>RELAY</b><span>Invite a guest</span></a>
         <a class="menu-link" href="/suc/"><b>SUC</b><span>Yield hall</span></a>
       </nav>
       <p class="note">The cover on the previous screen is not an account. These addresses open without it.</p>

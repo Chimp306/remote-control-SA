@@ -1,15 +1,24 @@
 # CTMP
 
-Static site for ctmp.uk. There is no backend.
+Static site served at ctmp.uk. No build step.
 
-- `/` is a short cover. The menu opens when the typed value hashes to the digest in `app/gate.js`. `/solo/` and `/suc/` open without it.
-- `/solo/` is the manual control app: one stimulation toy (Lush Mini, Opossum, or Vacuglide), optionally with the Civet sensor.
-- `/suc/` is unchanged.
-- `/SOLO/` redirects to `/solo/`.
+- The menu at `/` has a local privacy cover. Sections can be opened directly.
+- `/remote/` hosts Relay. Pair a toy and Civet under Devices, then capture Zero, Base, Half and Full. Create a guest link, share it privately, confirm your guest has joined and choose Enable guest. A short invite is a convenience, not proof of identity. End invite closes the channel. Stop disarms it. Guest controls use PeerJS. Live pressure is represented by a bar only while remote control is enabled.
+- `/solo/` opens Solo with Adaptive and Manual controls. `/SOLO/` redirects there. The two older sections at `/solo2/` and `/suc/` remain separate.
+- Try `/solo/?test=1`, `/remote/?preview=opossum` or `/remote/?demo=receiver` for simulated sessions. Solo demo settings and readings are temporary and never replace real calibration. No demo sends device commands.
 
-```sh
-npm test
-npm run dev
-```
+## Solo
 
-Civet pressure is the DG-LAB D0 int16 at bytes 8–9, divided by 100, in kPa. Opossum output is capped at 40% of the 0–200 scale unless you raise the ceiling. VacuGlide uses Autoblow’s HTTP API with a device token; the API allows browser calls.
+Choose Opossum, Lush Mini or VacuGlide under Devices. Pair each device before starting. Civet uses a live pressure reading in kPa as a proxy for arousal. The initial threshold is the midpoint of Half and Full. Adjust it in 0.1 kPa steps or type an exact value. You can copy a valid Relay calibration stored in this browser, then check it against the live reading. The dial measures progress from Base to the cutoff.
+
+Adaptive requires Civet. Slow burn, Tease and Wildcard vary the time to build power, the depth of dips and how often patterns change. Patterns lets you restrict the rotation. Output eases near the cutoff. Crossing the cutoff requests zero straight away and counts one edge. Active build time excludes pauses and cooldowns. The latest interval contributes 70% to a running average after the first edge. Fast builds of eight seconds or less use the longest rest. At 70 seconds or more the controller uses the shortest. Faster builds soften the next restart. Recovery also requires at least 900 ms of readings at or below 78% of the calibrated span. The countdown can finish before the sensor settles.
+
+Manual runs a chosen pattern or shuffles at each edge, with optional Civet cutoff. When enabled it uses the same release check and random rests. Solo starts with a 15-minute session limit. Pause preserves the timer, edge count and remaining cooldown. Stop keeps a summary until the next Start. Setup and pattern selection pause active play. Adaptive pauses on hiding the tab. A timing gap over 500 ms, loss of required hardware or stale Civet readings interrupt playback. Reconnection never authorises output. Press Escape to stop.
+
+Both pages use the existing device manager under `solo2/`. Power and speed limits scale within the hardware ceiling. Adaptive ceilings are limited to the original defaults of 40% for Opossum, 65% for Lush Mini and 35% for VacuGlide. The graphs show requested levels, not measured physical output. VacuGlide uses the Autoblow cloud with its device token. Speed changes are spaced out. A cutoff or Stop takes priority. Keep physical controls accessible because Bluetooth loss, network delays and browser suspension can prevent delivery of a stop.
+
+## Development
+
+Run `npm run dev` to serve the site locally. Run all suites with
+`node --test tests/*.test.mjs remote/*.test.mjs solo2/tests/*.test.mjs`.
+Tests use simulated devices and do not establish physical firmware behaviour.
