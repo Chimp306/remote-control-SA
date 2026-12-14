@@ -110,7 +110,7 @@ dialog .done{width:100%}
 }
 @media(max-width:370px){.brand{font-size:.82rem}.brand [data-icon]{font-size:1.42rem}.topbar{gap:.75rem}nav{gap:.65rem}.topbar .tools{gap:.3rem}.topbar .tools .iconMobile{width:34px}.stats span{font-size:.77rem}}
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
-@media(min-width:781px) and (max-height:920px){
+@media(min-width:781px) and (max-height:990px){
   .topbar{min-height:64px}.intro{margin:1.28rem 0 1.12rem}h1{font-size:2.65rem}
 }
 @media(max-width:370px){.topbar .tools .button i{display:none}.topbar .tools .button{padding-inline:.45rem}}
@@ -123,3 +123,10 @@ dialog .done{width:100%}
  .topbar .tools .iconMobile{width:32px}.topbar .tools{gap:.25rem}
 }
 @media(max-width:380px){.topbar{gap:.8rem}.topbar .tools .button{padding-inline:.4rem}.topbar .tools .iconMobile{width:34px}.topbar .tools{gap:.3rem}}
+.play-options select{width:9rem;margin:0}
+.play-options small{display:block;line-height:1.35;font-size:.81rem;margin-top:.25rem}
+.play-options label+small+label{margin-top:.55rem;min-height:38px;cursor:pointer}
+.play-options input[role=switch]{appearance:none;cursor:pointer;width:2.85rem;height:1.6rem;border-radius:2rem;padding:.18rem;background:#45384e;flex-shrink:0}
+.play-options input[role=switch]::before{content:'';display:block;border-radius:50%;width:1.1rem;height:1.1rem;background:var(--ink)}
+.play-options input[role=switch]:checked{background:var(--pink);border-color:var(--pink)}
+.play-options input[role=switch]:checked::before{transform:translateX(1.23rem);background:#2a0818}

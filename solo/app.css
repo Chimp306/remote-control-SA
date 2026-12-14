@@ -53,7 +53,9 @@ body[data-phase=resting] #dial-value{color:#d5baff;font-size:clamp(2.5rem,5vw,3.
 .cal-row input{padding:.5rem}
 dialog .notice{margin:0}
 @media(min-width:781px){
- .controls{position:sticky;top:.8rem}
+ .controls{position:sticky;top:.8rem;overflow:visible}
+ .controls:has(+ .simulation:not([hidden])){position:relative;top:auto}
+ #actions{position:sticky;bottom:.65rem;z-index:2;box-shadow:0 0 0 9px #19141e;background:#19141e;border-radius:15px}
  .monitor{gap:1.2rem}
 }
 @media(max-width:970px) and (min-width:781px){
@@ -87,19 +89,18 @@ dialog .notice{margin:0}
  .simulation .line{flex-wrap:wrap}.simulation button{padding:.55rem}
 }
 .artcap .chip{background:#1c1621ed}
-@media(min-width:781px) and (max-height:920px){
+@media(min-width:781px) and (max-height:1100px){
   .controls{padding-block:1.13rem;gap:.76rem}
   #style-tip{min-height:1.45em}
   .monitor{gap:1rem}.dial{max-width:310px}.output{padding-block:.9rem}
   .art{padding-block:2.36rem .96rem}
 }
-@media(min-width:781px) and (max-height:820px){
+@media(min-width:781px) and (max-height:970px){
   .controls{gap:.63rem;padding-block:1rem}.styles{margin:.42rem 0}
   .controls .divider{padding-top:.6rem}.styles button{padding-block:.38rem}
   .intro{margin:.95rem 0}.dial{max-width:285px}.stats{padding-block:.75rem}
   .output>svg{height:45px}.actionbar>*{min-height:48px}
 }
-@media(min-width:781px) and (max-height:760px){
-  .controls{position:relative;top:auto;overflow:visible}
-  #actions{position:sticky;bottom:.45rem;box-shadow:0 0 0 7px #19141e;background:#19141e;border-radius:15px}
+@media(min-width:781px) and (max-height:860px){
+  .controls{position:relative;top:auto}
 }

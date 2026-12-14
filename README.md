@@ -13,9 +13,19 @@ Choose Opossum, Lush Mini or VacuGlide under Devices. Pair each device before st
 
 Adaptive requires Civet. Slow burn, Tease and Wildcard vary the time to build power, the depth of dips and how often patterns change. Patterns lets you restrict the rotation. Output eases near the cutoff. Crossing the cutoff requests zero straight away and counts one edge. Active build time excludes pauses and cooldowns. The latest interval contributes 70% to a running average after the first edge. Fast builds of eight seconds or less use the longest rest. At 70 seconds or more the controller uses the shortest. Faster builds soften the next restart. Recovery also requires at least 900 ms of readings at or below 78% of the calibrated span. The countdown can finish before the sensor settles.
 
-Manual runs a chosen pattern or shuffles at each edge, with optional Civet cutoff. When enabled it uses the same release check and random rests. Solo starts with a 15-minute session limit. Pause preserves the timer, edge count and remaining cooldown. Stop keeps a summary until the next Start. Setup and pattern selection pause active play. Adaptive pauses on hiding the tab. A timing gap over 500 ms, loss of required hardware or stale Civet readings interrupt playback. Reconnection never authorises output. Press Escape to stop.
+Manual runs a chosen pattern or shuffles at each edge, with optional Civet cutoff. When enabled it uses the same release check and random rests. Solo starts with a 15-minute session limit. Pause preserves the timer, edge count and remaining cooldown. Stop keeps a summary until the next Start. Setup and pattern selection pause active play. A timing gap over 500 ms, loss of required hardware or stale Civet readings interrupt playback. Reconnection never authorises output. Press Escape to stop.
 
 Both pages use the existing device manager under `solo2/`. Power and speed limits scale within the hardware ceiling. Adaptive ceilings are limited to the original defaults of 40% for Opossum, 65% for Lush Mini and 35% for VacuGlide. The graphs show requested levels, not measured physical output. VacuGlide uses the Autoblow cloud with its device token. Speed changes are spaced out. A cutoff or Stop takes priority. Keep physical controls accessible because Bluetooth loss, network delays and browser suspension can prevent delivery of a stop.
+
+## Switching apps and stopping early
+
+**Background play** starts on for Solo Adaptive, Solo Manual and the Relay host. Switching tabs or apps leaves the current session running while the browser delivers timely updates. Switch it off to pause Solo or disarm Relay on hiding the page. Guest touch, local tests and private valve holds always end when their page is hidden. The guest must touch again to resume control.
+
+The clock uses a worker, a page timer and live Civet or guest events. Hidden hosts skip screen updates. A freeze, navigation or clock gap above 500 ms in Solo or 550 ms in Relay requests a stop and requires an explicit restart. A missing required Civet signal still interrupts control after 1.5 seconds. Android can suspend or discard a tab without time to deliver a stop. Keep physical controls accessible. Split screen lets you keep this page visible beside another app.
+
+**Stop early** defaults to 0.35 seconds. Options are Off, 0.2, 0.35, 0.5 and 0.75 seconds. Within the final 12% of the Base-to-cutoff span the app estimates time to cutoff from rising readings over the last half second. An anticipated cutoff requests zero and counts once towards the normal cooldown. A sudden jump to the cutoff always triggers the original immediate stop. Actual timing depends on the readings, connection and device. Manual with Civet off has no automatic cutoff.
+
+Both settings are remembered in this browser across Solo and the Relay host. Demos use temporary settings.
 
 ## Development
 

@@ -8,9 +8,9 @@
   <meta name="theme-color" content="#0f0b13">
   <link rel="icon" href="/favicon.ico">
   <title>Solo · CTMP</title>
-  <link rel="stylesheet" href="../app/studio.css?v=14a">
-  <link rel="stylesheet" href="./app.css?v=14a">
-  <script type="module" src="./app.js?v=14a"></script>
+  <link rel="stylesheet" href="../app/studio.css?v=play-2">
+  <link rel="stylesheet" href="./app.css?v=play-2">
+  <script type="module" src="./app.js?v=play-2"></script>
 </head>
 <body>
   <header class="mast">
@@ -123,6 +123,7 @@
         <label class="line" id="limit">Session length<select id="minutes">
           <option value="5">5 min</option><option value="10">10 min</option><option value="15">15 min</option><option value="20">20 min</option><option value="30">30 min</option><option value="45">45 min</option><option value="60">60 min</option>
         </select></label>
+        <div id="play-options" class="play-options divider"></div>
         <div id="actions" class="actionbar">
           <button class="primary" id="start"><i data-icon="play"></i><span>Start session</span></button>
           <button class="stop" id="stop"><i data-icon="stop"></i>Stop</button>
@@ -133,7 +134,7 @@
         <div class="cluster"><input aria-label="Simulated pressure" type="range" id="pressure" step=".01" min="18" max="24"><button id="edge">Simulate edge</button></div>
       </section>
     </div>
-    <p class="foot" id="foot">Use a live Civet reading to start Adaptive. Keep this tab visible during play.</p>
+    <p class="foot" id="foot">Use a live Civet reading to start Adaptive. Esc stops the session.</p>
   </main>
   <dialog id="devices" aria-labelledby="setup-title">
     <div class="line"><h2 id="setup-title">Device setup</h2><button class="icon" data-close aria-label="Close setup"><i data-icon="close"></i></button></div>

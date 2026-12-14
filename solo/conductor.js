@@ -1,6 +1,7 @@
 // Session time runs only during play and recovery. Only tick() may authorise
 // positive output. Samples and control changes can cut it synchronously.
 import { patternsFor } from './patterns.js';
+import { CivetLead, defaultLead } from '../app/civet-lead.js';
 
 const clamp = (x, lo = 0, hi = 1) => Math.min(hi, Math.max(lo, x));
 const zero = () => ({ a: 0, b: 0 });
@@ -33,12 +34,15 @@ export function recovery(ms, previous, min, max) {
 export class Conductor {
   constructor(random = Math.random) {
     this.random = random;
+    this.trend = new CivetLead();
     this.cfg = {};
     this.sampleAt = -Infinity;
     this.kpa = null;
     this.reset();
   }
   reset() {
+    this.trend.reset();
+    this.early = false;
     this.phase = 'idle';
     this.finished = this.recovering = false;
     this.reason = '';
@@ -64,6 +68,8 @@ export class Conductor {
   configure(config, now) {
     const was = this.cfg;
     this.cfg = { ...config, power: clamp(Number(config.power) || 0, 0, 100) };
+    if (config.lead !== was.lead || config.cutoff !== was.cutoff ||
+        config.calibration?.baseline !== was.calibration?.baseline) this.trend.reset();
     if (!this.live && this.phase !== 'paused') return;
     if (['toy', 'auto', 'civet'].some(k => was[k] !== config[k])) return this.end('Setup changed.');
     if (!this.pool.length) return this.end('Choose at least one pattern.');
@@ -100,6 +106,7 @@ export class Conductor {
         this.pick();
       }
       this.phase = this.recovering ? 'resting' : 'playing';
+      this.trend.reset();
       this.lastTick = this.at = now;
       this.lowSince = null;
       this.reason = '';
@@ -146,17 +153,23 @@ export class Conductor {
     this.kpa = value;
     this.sampleAt = now;
     if (!this.sensed || !this.live) return;
-    if (this.phase === 'playing' && value >= this.cfg.cutoff) this.trip(now);
+    if (this.phase === 'playing') {
+      const { cutoff, calibration, lead = defaultLead } = this.cfg;
+      if (value >= cutoff) this.trip(now);
+      else if (this.trend.approaching(value, now, calibration.baseline, cutoff, lead)) this.trip(now, true);
+    }
     if (this.phase === 'resting') {
       if (this.level <= .78) this.lowSince ??= now;
       else this.lowSince = null;
     }
   }
-  trip(now) {
+  trip(now, early = false) {
     if (this.phase !== 'playing') return;
     this.advance(now);
     if (!this.live) return;
     const { min, max, auto, mode } = this.cfg;
+    this.trend.reset();
+    this.early = early;
     this.edges++;
     this.lastRound = this.round;
     const next = recovery(this.round, this.average, min, max);

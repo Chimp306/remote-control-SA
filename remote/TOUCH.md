@@ -10,9 +10,15 @@ Select VacuGlide in Devices, or open `/remote/?toy=vacuglide`. The host enters t
 - The host chooses 0–50% of Relay’s 20% VacuGlide range in steps of five. The default of 40% allows motor targets from 1% to 8%. The highest cap allows 10%. Zero cancels contact.
 - Perfect marks the guest’s position and relative pace. Slower and Close send messages. Pause disarms control and requires a fresh host grant. The guest and host can both stop playback.
 
+## Switching apps
+
+Background play is on by default. While the host uses another app the guest can keep controlling the pad. The host’s private valve holds end on switching away. Local tests always stop. Disabling Background play disarms the guest when the host page is hidden. A browser freeze or timing gap requests a stop. Keep physical controls handy in case Android suspends the page before delivery.
+
+With Stop early enabled, a rising Civet signal near cutoff can trigger the cooldown early. The timer must finish and pressure must fall below both the original cutoff and the reading that triggered the early stop. The guest then needs a new touch. See the [shared controls](../README.md#switching-apps-and-stopping-early) for timing options.
+
 ## Guest controls
 
-Hold anywhere to begin at minimum speed. Slide up to increase pace or down to decrease it. The first 70% of travel controls half the speed range. Lift to request a stop. A 450 ms contact timeout, lost connection, page hiding or the Civet cutoff cancels contact. Neither a heartbeat nor a delayed move can start the motor. After an edge the guest can select a 15, 30 or 60 second cooldown. Wait for a reading below cutoff and touch again.
+Hold anywhere to begin at minimum speed. Slide up to increase pace or down to decrease it. The first 70% of travel controls half the speed range. Lift to request a stop. A 450 ms contact timeout, lost connection, hiding the guest pad or the Civet cutoff cancels contact. Neither a heartbeat nor a delayed move can start the motor. After an edge the guest can select a 15, 30 or 60 second cooldown. Wait for a reading below cutoff and touch again.
 
 The 30-second graph compares relative pace with the calibrated Civet signal. The end summary counts contact time, excluding gaps and cooldowns from build durations. The reported speed is a requested setting. Arousal is a pressure proxy. Session history stays in page memory.
 

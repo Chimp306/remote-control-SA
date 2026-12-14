@@ -1,8 +1,10 @@
 import { DeviceManager } from '../solo2/devices.js';
-import { decorate, silk, onHidden } from '../app/studio.js?v=14a';
+import { decorate, silk } from '../app/studio.js?v=14a';
+import { deviceFetch, sessionClock } from '../app/session-clock.js';
+import { playOptions } from '../app/play-options.js';
 import { formatClock } from './session.js';
 import { cutoffFrom, formatKpa } from './protocol.js';
-import { Conductor, catalogue, calibrated, styles } from './conductor.js?v=14a';
+import { Conductor, catalogue, calibrated, styles } from './conductor.js?v=play-2';
 import { Output } from './transport.js?v=14a';
 
 const $ = id => document.getElementById(id);
@@ -60,11 +62,15 @@ const paintArt = silk($('silk'));
 const deviceDialog = $('devices');
 const dialogs = [deviceDialog, $('library')];
 const busy = () => engine.live || engine.phase === 'paused';
-const hiddenDuringAuto = () => settings.auto && document.visibilityState !== 'visible';
+const options = playOptions($('play-options'), demo, () => {
+  sync();
+  paint();
+});
 const paired = () => devices.connected(settings.toy) && (!sensed() || devices.connected('civet'));
 const say = text => { setText(deviceDialog.open ? 'pair-note' : 'notice', text || ''); };
 const devices = new DeviceManager({
   now,
+  fetchImpl: deviceFetch,
   onStatus(key, state) {
     if (key === 'civet' && state !== 'connected') engine.loseSignal();
     if (state !== 'connected' && (key === settings.toy || (key === 'civet' && sensed())) && engine.live) fault('Connection changed. Check your devices.');
@@ -72,8 +78,12 @@ const devices = new DeviceManager({
     links();
   },
   onPressure(value, time) {
+    if (engine.live && !demo) timer.check();
     engine.pressure(value, time);
     if (engine.phase !== 'playing') output.stop();
+    // A Bluetooth notification can arrive even when Android has slowed
+    // both timers. Always process a cutoff before offering a clock pulse.
+    if (!demo && document.hidden && engine.live) timer.pulse();
   },
   onFault: fault,
 });
@@ -105,7 +115,7 @@ function sync() {
   engine.configure({
     toy:settings.toy, auto:settings.auto, style:settings.style, mode:profile().mode, include:selected(),
     power:profile().power, calibration:settings.calibration, civet:settings.civet, cutoff:cutoff(),
-    min:settings.restMin, max:settings.restMax, minutes:settings.minutes,
+    min:settings.restMin, max:settings.restMax, minutes:settings.minutes, lead:options.lead,
   }, now());
   if (engine.phase !== 'playing') output.stop();
 }
@@ -166,6 +176,7 @@ function controls() {
   $('use-civet').checked = settings.civet;
   setText('manual-tip', settings.civet ? 'Your pattern runs at the chosen limit. After an edge, rest is random within your range.' : 'Civet is off. There is no automatic edge cutoff.');
   $('cut-row').hidden = $('rest-row').hidden = !sensed();
+  options.setSensed(sensed());
   $('cut').value = Number.isFinite(cutoff()) ? formatKpa(cutoff()) : '';
   $('min').value = settings.restMin;
   $('max').value = settings.restMax;
@@ -185,7 +196,7 @@ function controls() {
   setText('pattern-count', 'Patterns · ' + n);
   setText('count', n + ' of ' + list.length);
   $('library').querySelector('.done').disabled = !n;
-  setText('foot', demo ? 'Demo only. No hardware commands or saved changes.' : 'Keep this tab visible during play. Esc stops the session.');
+  setText('foot', demo ? 'Demo only. No hardware commands or saved changes.' : 'Esc stops the session while this page has focus.');
 }
 
 function preparePool() {
@@ -218,7 +229,7 @@ function message() {
   if (engine.phase === 'paused') return 'Paused. Resume when you’re ready.';
   if (engine.phase === 'resting') {
     if (!engine.rest) return 'Waiting for Civet to settle before another build.';
-    return 'Last build ' + formatClock(engine.lastRound) + ' · ' + engine.restLength + 's rest' +
+    return (engine.early ? 'Early stop · ' : '') + 'Last build ' + formatClock(engine.lastRound) + ' · ' + engine.restLength + 's rest' +
       (settings.auto && engine.quick > .65 ? ' · Gentler restart' : ' · Next up, ' + engine.pattern.label);
   }
   if (engine.live) {
@@ -313,7 +324,7 @@ function open(dialog) {
 }
 function toggle() {
   if (engine.live) return pause();
-  if (pending || output.stopping || output.unconfirmed || hiddenDuringAuto() || dialogs.some(d => d.open)) return;
+  if (pending || output.stopping || output.unconfirmed || document.hidden || dialogs.some(d => d.open)) return;
   say('');
   sync();
   if (!paired() || (sensed() && !calibrated(settings.calibration,cutoff()))) {
@@ -324,6 +335,7 @@ function toggle() {
   if (demo && sensed()) devices.setFakePressure(simulated);
   const resume = engine.phase === 'paused';
   if (!engine.start(now())) { say(engine.reason); paint(); return; }
+  timer.reset();
   if (!resume) graph.length = 0;
   if (!demo) holdScreen();
   paint();
@@ -345,7 +357,7 @@ let lastPaint = 0;
 function tick() {
   const active = engine.live;
   if (demo) simulate();
-  if (engine.live && (!paired() || hiddenDuringAuto())) pause('Session interrupted. Check your devices.');
+  if (engine.live && !paired()) pause('Session interrupted. Check your devices.');
   if (engine.live) {
     const time = now();
     const requested = engine.tick(time);
@@ -356,7 +368,7 @@ function tick() {
   }
   if (active && !engine.live) { output.stop(); releaseScreen(); }
   if (!active && wake) releaseScreen();
-  if (active || demo || output.stopping || now()-lastPaint >= 350) { paint(); lastPaint = now(); }
+  if (!document.hidden && (active || demo || output.stopping || now()-lastPaint >= 350)) { paint(); lastPaint = now(); }
 }
 
 async function pair(key) {
@@ -497,7 +509,7 @@ for (const key of ['all','none']) $(key).onclick = () => {
   changed();
 };
 for (const id of ['shorter','longer']) $(id).onclick = () => {
-  if (settings.toy !== 'vacuglide' || engine.phase !== 'playing' || output.stopping) return;
+  if (document.hidden || settings.toy !== 'vacuglide' || engine.phase !== 'playing' || output.stopping) return;
   output.toy = settings.toy;
   output.active = true;
   devices.stroke(id === 'longer' ? 1 : -1).catch(e => fault(e.message));
@@ -507,14 +519,29 @@ $('stop').onclick = () => stop();
 document.addEventListener('keydown', e => {
   if (e.key === 'Escape' && busy()) stop();
 });
-function suspend() {
-  if (engine.live) pause('Page hidden. Press Resume to continue.');
-  output.stop();
-  releaseScreen();
-}
-onHidden(() => { if (settings.auto) suspend(); });
-window.addEventListener('pagehide', suspend);
-document.addEventListener('freeze', suspend);
+const timer = sessionClock({
+  active: () => engine.live && (!demo || document.hidden),
+  tick(elapsed) {
+    if (demo) demoTime += Math.min(200, elapsed);
+    tick();
+  },
+  fault: err => fault(err.message || 'Playback interrupted.'),
+  interrupt(reason) {
+    if (engine.live) pause(reason);
+    else { output.stop(); releaseScreen(); }
+    if (!demo) engine.loseSignal();
+  },
+  hide() {
+    releaseScreen();
+    if (!engine.live) return;
+    if (!options.background) pause('Background play is off. Press Resume to continue.');
+    else if (devices.slots.vacuglide.strokeBusy) pause('Stroke adjustment interrupted. Check the valve before resuming.');
+  },
+  show() {
+    if (engine.live && !demo && !wake) holdScreen();
+    paint();
+  },
+});
 const phone = matchMedia('(max-width: 780px)');
 function dock() {
   $('actions').classList.toggle('mobileDock',phone.matches);
@@ -549,20 +576,3 @@ if (demo) {
 controls();
 paint();
 if (location.hash === '#setup') open(deviceDialog);
-// Ignore delayed worker messages and coalesce clocks. The fallback also
-// covers engines where Workers are unavailable or fail later in a session.
-let lastTick = -Infinity;
-function sample() {
-  const current = performance.now();
-  if (current - lastTick < 70) return;
-  if (demo) demoTime += Math.min(200, current - lastTick);
-  lastTick = current;
-  try { tick(); }
-  catch (err) { fault(err.message || 'Playback interrupted.'); }
-}
-try {
-  const timer = new Worker(new URL('./clock.worker.js?v=14a', import.meta.url));
-  timer.onmessage = ({data}) => { if (Math.abs(Date.now() - data) < 250) sample(); };
-  timer.onerror = () => timer.terminate();
-} catch { /* The page timer below is sufficient while visible. */ }
-setInterval(() => { if (performance.now() - lastTick >= 145) sample(); }, 85);

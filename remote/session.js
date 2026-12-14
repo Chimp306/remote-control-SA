@@ -1,4 +1,5 @@
 import { samplePattern } from "../solo2/patterns.js";
+import { CivetLead } from "../app/civet-lead.js";
 
 export const toys = {
   opossum: "Opossum",
@@ -23,12 +24,15 @@ export class Session {
       seconds: 15,
       until: 0,
       latched: false,
+      trend: new CivetLead(),
+      earlyAt: null,
       epoch: 0,
       lastInput: -Infinity,
       cycleStart: 0,
     });
   }
   resetInput() {
+    this.trend.reset();
     this.level = 0;
     this.touching = false;
     this.epoch++;
@@ -54,17 +58,21 @@ export class Session {
     if (this.until) this.until += (next - this.seconds) * 1000;
     this.seconds = next;
   }
-  pressure(value, cutoff, now) {
+  pressure(value, cutoff, now, base, lead = 0) {
     if (!this.armed) return;
-    if (value >= cutoff && !this.latched && !this.until) {
+    if (!this.latched && !this.until &&
+        (value >= cutoff || this.trend.approaching(value, now, base, cutoff, lead))) {
+      this.earlyAt = value < cutoff ? value : null;
       this.latched = true;
       this.edges++;
       this.until = now + 1000 * this.seconds;
       this.resetInput();
       return true;
     }
-    if (this.until && now >= this.until && value < cutoff) {
+    if (this.until && now >= this.until && value < cutoff &&
+        (this.earlyAt === null || value < this.earlyAt)) {
       this.until = 0;
+      this.earlyAt = null;
       this.latched = false;
       this.resetInput();
     }
