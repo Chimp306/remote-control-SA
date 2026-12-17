@@ -1,4 +1,15 @@
 .definitions{position:absolute;pointer-events:none}
+#calibration{display:grid;gap:.65rem}
+#calibration #reading{font-size:.96rem;color:var(--mint);text-align:right}
+#calibration small,#speedHelp{line-height:1.35;font-size:.81rem}
+#calZero{background:#32233f;color:#e0c1ff;border-color:#79519a;flex:none}
+#zeroDetail{text-align:right}
+#captures{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:.45rem}
+#captures button{display:grid;gap:.25rem;padding:.58rem .2rem}
+#captures small{font-variant-numeric:tabular-nums}
+#speedHelp{display:block;margin-top:.55rem}
+#paceLabel{font-variant-numeric:tabular-nums;text-align:right}
+.vgHost #touchState{font-variant-numeric:tabular-nums}
 .print,.pin,.touchScale,.bloom{display:none}
 #privatePanel{padding:1.12rem 1.3rem;display:grid;gap:.84rem;background:radial-gradient(ellipse at 12% 0%,#401d304d,transparent 65%),var(--card)}
 .private{display:flex;align-items:center;gap:.4rem;color:#d2b4ea;font-size:.83rem}

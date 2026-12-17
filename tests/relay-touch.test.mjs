@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { Session } from '../remote/session.js';
-import { TouchSession, speedFor, travel, LEASE, DEFAULT, LIMIT, maxSpeed } from '../remote/touch.js';
+import { TouchSession, speedFor, travel, LEASE, DEFAULT, LIMIT, maxSpeed, motorTarget } from '../remote/touch.js';
 import { ValveHold, valveWriter, HOLD_MS } from '../remote/valves.js';
 import { DeviceManager } from '../solo2/devices.js';
 import { vacuglideSpeed } from '../solo2/protocol.js';
@@ -16,30 +16,34 @@ function relay() {
   return {state,touch,send};
 }
 
-test('the host enforces the slow curve and actual outbound motor cap', () => {
+test('the host maps the full speed bar linearly to the selected motor percentage', () => {
   assert.equal(DEFAULT,40);
   assert.equal(LIMIT,50);
-  assert.equal(maxSpeed(DEFAULT),8);
-  assert.equal(maxSpeed(100),10);
+  assert.equal(maxSpeed(DEFAULT),40);
+  assert.equal(maxSpeed(100),50);
   assert.equal(maxSpeed(0),0);
   assert.equal(maxSpeed(-100),0);
   assert.equal(speedFor(.9,NaN),0);
-  for (const cap of [0,4,5,20,40,45,50,100]) {
+  for (let cap = 0; cap <= LIMIT; cap++) {
     const speeds = new Set();
     let last = 0;
     for(let i = 0; i <= 1000; i++) {
       const speed = speedFor(i/1000,cap);
       assert.ok(speed >= last);
-      assert.equal(vacuglideSpeed(5*speed,20),speed);
-      assert.ok(speed <= 10 && speed <= Math.floor(cap/5));
+      assert.equal(vacuglideSpeed(motorTarget(speed,cap),100),speed);
+      assert.ok(speed <= cap);
       speeds.add(speed);
       last = speed;
     }
-    assert.equal(speeds.size,Math.max(1,maxSpeed(cap)));
+    assert.equal(speeds.size,1+cap);
   }
   assert.equal(travel(0,.1,.77),0);
   assert.equal(travel(0,1,.14),1);
-  assert.ok(speedFor(.69,40)<=5);
+  assert.deepEqual([0,.25,.5,.75,1].map(x=>speedFor(x,40)),[0,10,20,30,40]);
+  assert.equal(motorTarget(90,40),40);
+  assert.equal(motorTarget(41,40,true),1);
+  assert.equal(motorTarget(41,0,true),0);
+  assert.equal(motorTarget(NaN,50),0);
 });
 
 test('touch anywhere begins at one, release ends contact, continued or old packets cannot restart', () => {
@@ -50,7 +54,7 @@ test('touch anywhere begins at one, release ends contact, continued or old packe
   assert.equal(touch.contact.speed,1);
   send(frame(105,'move',0));
   send(frame(205,'move',1));
-  assert.equal(touch.contact.speed,8);
+  assert.equal(touch.contact.speed,40);
   send(frame(305,'end'));
   assert.equal(touch.contact,null);
   send(frame(405,'move',1));
@@ -123,7 +127,7 @@ test('a zero cap cancels the current touch and raising it cannot resurrect that 
   const {state,send,touch} = relay();
   send(frame(0,'down',.1));
   send(frame(100,'move',1));
-  assert.equal(touch.update(110,state,20).speed,4);
+  assert.equal(touch.update(110,state,20).speed,20);
   assert.equal(touch.update(120,state,0),null);
   send(frame(140,'move',1));
   assert.equal(touch.contact,null);
@@ -226,4 +230,38 @@ test('valve commands use only the selected endpoint and never start the motor',a
     await write(dir,false);
   }
   assert.deepEqual(calls,['minus','plus'].flatMap(dir=>[true,false].map(value=>['/vacuglide/valve/stroke-'+dir,'PUT',{valveState:value}])));
+});
+
+test('slide back to zero without lifting, then move again within a lower cap', () => {
+  const {send,touch,state} = relay();
+  send(frame(0,'down',.08));
+  send(frame(100,'move',.08));
+  assert.equal(touch.contact.speed,1);
+  send(frame(200,'move',.49));
+  assert.equal(touch.contact.speed,20);
+  send(frame(300,'move',.91));
+  assert.equal(touch.contact.speed,40);
+  assert.equal(touch.update(350,state,15).speed,15);
+  send(frame(400,'move',0),400,15);
+  assert.equal(touch.contact.speed,0);
+  send(frame(500,'move',1),500,15);
+  assert.equal(touch.contact.speed,15);
+  send(frame(600,'end'));
+  assert.equal(touch.contact,null);
+  assert.equal(touch.summary().active,500);
+});
+
+test('mock VacuGlide transport gets direct 1%, 20%, 40% and 50% targets then a stop', async () => {
+  const requests = [];
+  const dev = new DeviceManager({fetchImpl:async (url,options)=>{
+    requests.push([new URL(url).pathname,options.body && JSON.parse(options.body)]);
+    return {ok:true,status:200,json:async()=>({connected:true,cluster:'eu-west-2.autoblowapi.com',deviceType:'vacuglide'})};
+  }});
+  await dev.connect('vacuglide',{token:'test'});
+  requests.length = 0;
+  for(const [travel,cap,first] of [[1,40,true],[.5,40],[1,40],[1,50],[0,50]]) {
+    await dev.setOutput('vacuglide',{a:motorTarget(speedFor(travel,cap),cap,first)},{speedCap:100});
+  }
+  assert.deepEqual(requests.filter(([url])=>url.endsWith('target-speed')).map(([,body])=>body.targetSpeed),[1,20,40,50]);
+  assert.equal(requests[4][0],'/vacuglide/target-speed/stop');
 });

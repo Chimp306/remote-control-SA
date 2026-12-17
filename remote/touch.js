@@ -1,5 +1,4 @@
-// Relay Touch uses the existing 20% VacuGlide range. The host can allow a
-// fraction of it. No guest message supplies a motor speed or valve operation.
+// All VacuGlide speeds are whole motor percentages. Only the host sets the cap.
 export const VG = "vacuglide";
 export const LIMIT = 50;
 export const DEFAULT = 40;
@@ -12,7 +11,7 @@ export const cues = Object.freeze({
 });
 const unit = n => Math.min(1, Math.max(0, n));
 export const maxSpeed = limit => Number.isFinite(limit)
-  ? Math.floor(Math.max(0, Math.min(LIMIT, limit)) / 5) : 0;
+  ? Math.floor(Math.max(0, Math.min(LIMIT, limit))) : 0;
 
 // Relative travel means touching the top never jumps to maximum. Sliding
 // down to the floor re-anchors the gesture without requiring a new touch.
@@ -20,11 +19,10 @@ export function travel(previous, y, lastY) {
   return unit(previous + (unit(y) - unit(lastY)) / .82);
 }
 export function speedFor(distance, limit) {
-  const max = maxSpeed(limit);
-  if (!max || !Number.isFinite(distance)) return 0;
-  const t = unit(distance);
-  const curve = t <= .7 ? .5 * t / .7 : .5 + .5 * (t - .7) / .3;
-  return 1 + Math.round((max - 1) * curve);
+  return Number.isFinite(distance) ? Math.round(maxSpeed(limit) * unit(distance)) : 0;
+}
+export function motorTarget(speed, limit, minimumOnly = false) {
+  return Math.min(maxSpeed(speed), maxSpeed(limit), minimumOnly ? 1 : LIMIT);
 }
 export function paceName(distance) {
   return distance < .18 ? "Slow" : distance < .48 ? "Gentle" : distance < .71 ? "Steady" : "Brisk";
@@ -51,6 +49,7 @@ export class TouchSession {
     const end = Math.min(now,c.at + LEASE);
     const ms = Math.max(0, end - c.accounted);
     c.accounted = Math.max(end,c.accounted);
+    if (!ms || !c.speed) return;
     this.total += ms;
     this.round += ms;
     this.times.set(c.speed,(this.times.get(c.speed) || 0) + ms);
@@ -76,7 +75,7 @@ export class TouchSession {
       this.release(now);
       return null;
     }
-    c.speed = speedFor(c.distance,limit);
+    c.speed = c.initial ? 1 : speedFor(c.distance,limit);
     return c;
   }
   input(msg, now, state, limit) {
@@ -96,12 +95,13 @@ export class TouchSession {
     if (msg.phase === "down" && msg.id > this.highest) {
       this.release(now);
       this.highest = msg.id;
-      this.contact = {id:msg.id,x,y,distance:0,speed:1,stamp:msg.stamp,at:now,accounted:now};
+      this.contact = {id:msg.id,x,y,distance:0,initial:true,speed:1,stamp:msg.stamp,at:now,accounted:now};
     } else if (msg.phase === "move" && c && c.id === msg.id && msg.stamp >= c.stamp) {
       // A frozen state echo must not keep output alive.
       if (msg.stamp > c.stamp) c.at = now;
+      if (y !== c.y) c.initial = false;
       c.distance = travel(c.distance,y,c.y);
-      Object.assign(c,{stamp:msg.stamp, x, y, speed:speedFor(c.distance,limit)});
+      Object.assign(c,{stamp:msg.stamp, x, y, speed:c.initial ? 1 : speedFor(c.distance,limit)});
     }
   }
   pin() {

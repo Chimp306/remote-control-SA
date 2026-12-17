@@ -1,4 +1,4 @@
-import { VG, cues, hue, paceName } from "./touch.js?v=1";
+import { VG, cues, hue, paceName } from "./touch.js?v=direct-1";
 
 const $ = id => document.getElementById(id);
 const put = (id, text) => { if ($(id).textContent !== text) $(id).textContent = text; };
@@ -30,11 +30,12 @@ export function renderPad(s, active, x, y, distance) {
   $("paceFill").style.height = (active ? distance*100 : 0) + "%";
   $("powerFill").style.height = "0%";
   const marked = active && s.marker && Math.abs(s.marker.distance-distance) <= .035;
-  put("paceLabel",!active ? "No contact" : marked ? "Perfect pace" : paceName(distance));
-  put("padTitle",!s.armed ? "Waiting for host" : s.held ? "Cooling down" :
+  const speed = active ? s.a : 0;
+  put("paceLabel", s.armed ? "Target · " + speed + "% / " + s.powerLimit + "%" : "No contact");
+  put("padTitle",!s.armed ? "Waiting for host" : s.held ? "Cooling down" : !s.powerLimit ? "Speed off" :
     active ? (marked ? "Perfect pace" : paceName(distance)) : "Hold anywhere");
   put("padHint",!s.armed ? "Touch is off" : s.held ? "Wait for the signal to settle" :
-    active ? "Lift to stop" : "Start slow · slide up to build");
+    !s.powerLimit ? "Waiting for the host" : active ? "Lift to stop" : "Start low · slide up for speed");
   put("touchTip",active ? "Slide down to ease off" : "Lift to stop");
 }
 export function mirror(s, contact) {

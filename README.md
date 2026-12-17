@@ -3,7 +3,7 @@
 Static site served at ctmp.uk. No build step.
 
 - The menu at `/` has a local privacy cover. Sections can be opened directly.
-- `/remote/` hosts Relay. Pair a toy and Civet under Devices, then capture Zero, Base, Half and Full. Create a guest link, share it privately, confirm your guest has joined and choose Enable guest. A short invite is a convenience, not proof of identity. End invite closes the channel. Stop disarms it. Guest controls use PeerJS. Live pressure is represented by a bar only while remote control is enabled.
+- `/remote/` hosts Relay. Pair a toy and Civet under Devices. Remove pressure, tap [Zero Civet](remote/TOUCH.md#zero-civet), then capture Base, Half and Full. Create a guest link, share it privately, confirm your guest has joined and choose Enable guest. A short invite is a convenience, not proof of identity. End invite closes the channel. Stop disarms it. Guest controls use PeerJS. Live pressure is represented by a bar only while remote control is enabled.
 - `/solo/` opens Solo with Adaptive and Manual controls. `/SOLO/` redirects there. The two older sections at `/solo2/` and `/suc/` remain separate.
 - Try `/solo/?test=1`, `/remote/?preview=opossum` or `/remote/?demo=receiver` for simulated sessions. Solo demo settings and readings are temporary and never replace real calibration. No demo sends device commands.
 
@@ -15,7 +15,7 @@ Adaptive requires Civet. Slow burn, Tease and Wildcard vary the time to build po
 
 Manual runs a chosen pattern or shuffles at each edge, with optional Civet cutoff. When enabled it uses the same release check and random rests. Solo starts with a 15-minute session limit. Pause preserves the timer, edge count and remaining cooldown. Stop keeps a summary until the next Start. Setup and pattern selection pause active play. A timing gap over 500 ms, loss of required hardware or stale Civet readings interrupt playback. Reconnection never authorises output. Press Escape to stop.
 
-Both pages use the existing device manager under `solo2/`. Power and speed limits scale within the hardware ceiling. Adaptive ceilings are limited to the original defaults of 40% for Opossum, 65% for Lush Mini and 35% for VacuGlide. The graphs show requested levels, not measured physical output. VacuGlide uses the Autoblow cloud with its device token. Speed changes are spaced out. A cutoff or Stop takes priority. Keep physical controls accessible because Bluetooth loss, network delays and browser suspension can prevent delivery of a stop.
+Both pages use the device manager under `solo2/`. Relay's VacuGlide limit is a direct motor percentage, adjustable from 0% to 50% and initially set to 40%. Solo Adaptive ceilings remain 40% for Opossum, 65% for Lush Mini and 35% for VacuGlide. The graphs show requested levels. VacuGlide uses the Autoblow cloud with its device token. Speed changes are spaced out. A cutoff or Stop takes priority. Keep physical controls accessible because Bluetooth loss, network delays and browser suspension can prevent delivery of a stop.
 
 ## Switching apps and stopping early
 

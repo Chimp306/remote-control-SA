@@ -1,12 +1,13 @@
 import { decorate, silk } from "../app/studio.js?v=14a";
 import { deviceFetch, sessionClock } from "../app/session-clock.js";
 import { playOptions } from "../app/play-options.js";
-import { VG, DEFAULT, LIMIT, LEASE, TouchSession, cues, travel, maxSpeed } from "./touch.js?v=1";
-import { History, renderPad, guestDisplay, cue, mirror, edgeDetails } from "./touch-view.js?v=1";
+import { VG, DEFAULT, LIMIT, LEASE, TouchSession, cues, travel, maxSpeed, motorTarget } from "./touch.js?v=direct-1";
+import { History, renderPad, guestDisplay, cue, mirror, edgeDetails } from "./touch-view.js?v=direct-1";
 import { ValveHold, valveWriter } from "./valves.js?v=1";
 import { Session, toys, modes } from "./session.js?v=presets-1";
 import { hostPresets } from "./stop-presets.js?v=presets-1";
-import { DeviceManager } from "../solo2/devices.js";
+import { DeviceManager } from "../solo2/devices.js?v=direct-1";
+import { ZeroCheck, relativeKpa, sensorKpa } from "./civet-zero.js?v=1";
 const $ = (id) => document.getElementById(id),
   clock = () => performance.now();
 const inviteCode = location.hash.slice(1);
@@ -40,7 +41,7 @@ let pressure = 0,
   lastSnapshot = 0;
 let briefTestUntil = 0;
 let calibration = {},
-  cutoff = 20.5,
+  cutoff = null,
   lastReply = 0,
   stopFailure = false;
 let pointer = null,
@@ -91,6 +92,16 @@ const net = (s) => {
   $("network").textContent = s;
   if (isGuest) status(s);
 };
+const zeroCheck = new ZeroCheck(clock, ({zero, error}) => {
+  if (Number.isFinite(zero)) {
+    calibration.Zero = zero;
+    save();
+    status("Zero set. Capture Base, Half and Full.");
+  } else {
+    status(error || "Zero could not be verified. Try again.");
+  }
+  updateSetup();
+});
 const dev = new DeviceManager({
   fetchImpl: deviceFetch,
   onPressure(v) {
@@ -101,12 +112,14 @@ const dev = new DeviceManager({
     }
     pressure = v;
     sensorTime = clock();
+    zeroCheck.sample(v, sensorTime);
     handlePressure();
     if (!receiverDemo && document.hidden && state.armed) timer.pulse();
   },
   onStatus(k, s) {
     if (k === "civet" && s !== "connected") {
       sensorTime = -Infinity;
+      zeroCheck.cancel("Civet disconnected. Reconnect and zero again.");
       closeValve();
     }
     if (k === VG && s !== "connected") {
@@ -142,7 +155,7 @@ const valve = new ValveHold({
 function renderPrivate() {
   if (!hostTouch()) return;
   const connected = dev.connected(VG);
-  const locked = !connected || switchingToy || stopFailure || valve.blocked || !!stopping || !!valve.closing;
+  const locked = !connected || switchingToy || stopFailure || zeroCheck.active || valve.blocked || !!stopping || !!valve.closing;
   for (const [id,dir] of [["seal","minus"],["vent","plus"]]) {
     const active = valve.active?.direction === dir;
     $(id).setAttribute("aria-pressed",String(active));
@@ -309,13 +322,14 @@ function handlePressure() {
 }
 function validCalibration() {
   return (
+    Number.isFinite(cutoff) &&
     keys.every((k) => Number.isFinite(calibration[k])) &&
     calibration.Full > calibration.Half &&
     calibration.Half > calibration.Base
   );
 }
 function save() {
-  if (receiverDemo) return;
+  if (receiverDemo || visitor) return;
   try {
     localStorage.setItem(
       "relay.cal.v1",
@@ -323,10 +337,16 @@ function save() {
     );
   } catch {}
 }
+const displayKpa = raw => relativeKpa(raw, calibration.Zero).toFixed(2);
+function showCutoff() {
+  $("cutoff").value = Number.isFinite(cutoff) ? displayKpa(cutoff) : "";
+  for (const id of ["cutoff","cutMore","cutLess","mid"])
+    $(id).disabled = !Number.isFinite(calibration.Half) || !Number.isFinite(calibration.Full);
+}
 function midpoint() {
   if (Number.isFinite(calibration.Half) && Number.isFinite(calibration.Full)) {
     cutoff = +(0.5 * (calibration.Half + calibration.Full)).toFixed(2);
-    $("cutoff").value = cutoff;
+    showCutoff();
     save();
     handlePressure();
   }
@@ -336,11 +356,12 @@ $("limitForm").onsubmit = (event) => {
   if (!$("maxPower").reportValidity()) return;
   const percent = $("maxPower").valueAsNumber;
   if (!Number.isFinite(percent)) return;
-  powerLimits[toy] = Math.max(0, Math.min(toy === VG ? LIMIT : 100, percent));
-  if (toy === VG && (!maxSpeed(powerLimits[toy]) ||
-      (activeOutput && pendingSpeed && speedSent > powerLimits[toy]))) {
-    // An outstanding request can outlive a lowered limit. Cancel the old
-    // touch and send a priority stop before accepting another gesture.
+  const previous = powerLimits[toy];
+  powerLimits[toy] = toy === VG ? maxSpeed(percent) : Math.max(0, Math.min(100, percent));
+  if (toy === VG && (!powerLimits[VG] || powerLimits[VG] > previous ||
+      (activeOutput && pendingSpeed && speedSent > powerLimits[VG]))) {
+    // A higher ceiling must not accelerate a held or delayed gesture.
+    // A pending request above the new ceiling needs a priority stop.
     zero();
     touch.release(clock());
     state.resetInput();
@@ -358,6 +379,7 @@ $("setup").onclick = $("devices").onclick = () => {
   if (state.armed || visitor) return;
   closeValve();
   $("setupStatus").textContent = "";
+  renderCalibration();
   setup.showModal();
 };
 $("done").onclick = $("closeSetup").onclick = () => setup.close();
@@ -365,7 +387,8 @@ function updateSetup() {
   privatePanel.hidden = !hostTouch();
   $("stopPresets").hidden = !hostTouch() || !!briefTestUntil;
   options?.setSensed(!hostTouch());
-  $("connectToy").disabled = switchingToy;
+  $("connectToy").disabled = switchingToy || zeroCheck.active;
+  $("connectCivet").disabled = zeroCheck.active;
   $("host").classList.toggle("vgHost",hostTouch());
   if (hostTouch()) {
     const parent = $("padMirror").parentElement;
@@ -378,9 +401,10 @@ function updateSetup() {
   $("receiverDemoLink").href = (receiverDemo ? "?toy=" : "?demo=receiver&toy=") + toy;
   const max = toy === VG ? LIMIT : 100;
   $("maxPower").max = $("limitRange").max = max;
-  $("maxPower").step = $("limitRange").step = toy === VG ? 5 : 1;
-  put("limitLabel",toy === VG ? "Guest speed limit" : "Max toy power");
-  put("rangeInfo",toy === VG ? "Up to " + maxSpeed(powerLimits[VG]) + "% motor speed" : "Share of the toy’s range");
+  $("maxPower").step = $("limitRange").step = 1;
+  put("limitLabel",toy === VG ? "Max motor speed" : "Max toy power");
+  put("rangeInfo",toy === VG ? (powerLimits[VG] ? "Guest range · 0–" + powerLimits[VG] + "%" : "Guest speed off") : "Share of the toy’s range");
+  $("speedHelp").hidden = toy !== VG;
   $("limitRange").value = powerLimits[toy];
   $("limitRange").style.setProperty("--p",100 * powerLimits[toy] / max + "%");
   if (document.activeElement !== $("maxPower")) $("maxPower").value = powerLimits[toy];
@@ -396,25 +420,14 @@ function updateSetup() {
     dev.status("civet");
   $("preview").href = "?preview=" + toy;
   $("tokenField").hidden = receiverDemo || toy !== "vacuglide";
-  for (const k of keys) {
-    const b = $("cal" + k);
-    if (b) {
-      b.disabled = state.armed;
-      b.textContent =
-        k +
-        " · " +
-        (Number.isFinite(calibration[k])
-          ? calibration[k].toFixed(2)
-          : "Capture");
-    }
-  }
-  $("arm").disabled = !(receiverDemo || conn?.open) || state.armed;
-  $("self").disabled = state.armed;
-  $("toy").disabled = state.armed || stopFailure || switchingToy;
+  renderCalibration();
+  $("arm").disabled = !(receiverDemo || conn?.open) || state.armed || zeroCheck.active;
+  $("self").disabled = state.armed || zeroCheck.active;
+  $("toy").disabled = state.armed || stopFailure || switchingToy || zeroCheck.active;
   renderPrivate();
 }
 function arm(source) {
-  if (visitor || switchingToy || document.hidden || (toy === VG && (stopping || valve.busy))) {
+  if (visitor || zeroCheck.active || switchingToy || document.hidden || (toy === VG && (stopping || valve.busy))) {
     if (!visitor) status("Wait for the controls to settle, then try again.");
     return;
   }
@@ -422,7 +435,7 @@ function arm(source) {
     return status(
       "A stop could not be confirmed. Check the device controls, then press Connect toy to confirm zero output.",
     );
-  if (toy === VG && !maxSpeed(powerLimits[VG])) return status("Set a guest speed limit of at least 5% to start.");
+  if (toy === VG && !maxSpeed(powerLimits[VG])) return status("Set a motor speed limit of at least 1% to start.");
   if (!dev.connected(toy)) {
     $("setup").click();
     return status("Connect your selected toy first.");
@@ -439,7 +452,7 @@ function arm(source) {
     $("guest").hidden = false;
     $("guestStop").hidden = false;
     updateSetup();
-    status("Five-second toy test · output capped at 10%.");
+    status("Five-second toy test · output capped at " + (toy === VG ? "1%." : "10%."));
     $("guest").scrollIntoView({ behavior: "smooth" });
     return;
   }
@@ -481,8 +494,7 @@ function current() {
   let [a, b] = state.channels(now, toy);
   const contact = toy === VG ? touch.update(now,state,powerLimits[VG]) : null;
   if (toy === VG) {
-    const speed = Math.min(briefTestUntil ? 1 : 10, contact?.speed || 0);
-    a = speed * 5;
+    a = motorTarget(contact?.speed, powerLimits[VG], !!briefTestUntil);
     b = 0;
   }
   if (briefTestUntil) {
@@ -494,8 +506,8 @@ function current() {
   b *= scale;
   return {
     type: "state",
-    ...(toy === VG && { stats:touch.summary(), marker:touch.marker, pace:contact ? (contact.speed / Math.max(1,maxSpeed(powerLimits[VG]))) : 0 }),
-    powerLimit: powerLimits[toy],
+    ...(toy === VG && { stats:touch.summary(), marker:touch.marker, pace:a / Math.max(1, powerLimits[VG]) }),
+    powerLimit: toy === VG && briefTestUntil ? Math.min(1,powerLimits[VG]) : powerLimits[toy],
     inputCeiling: briefTestUntil ? 10 : 100,
     toy,
     epoch: state.epoch,
@@ -646,7 +658,8 @@ function render(s) {
   put("message", s.held
     ? (s.rest ? "Cooldown · " + s.rest + "s" : "Waiting for the bar to settle")
     : (s.armed ? "Change how long the next cooldown lasts." : "Waiting for the host to enable control."));
-  $("powerForm").querySelector("button").disabled = $("pad").disabled = $("setPower").disabled = !s.armed || s.held;
+  $("powerForm").querySelector("button").disabled = $("pad").disabled = $("setPower").disabled =
+    !s.armed || s.held || (s.toy === VG && !s.powerLimit);
   paintPad(s);
 }
 function expireTouch(now) {
@@ -686,8 +699,8 @@ function receive(d, source) {
     if (d.type !== "touch") return;
     const prior = touch.contact;
     touch.input(d,clock(),state,powerLimits[VG]);
-    if (!touch.contact) {
-      if (prior) closeValve();
+    if (!touch.contact?.speed) {
+      if (prior?.speed) closeValve();
       zero();
     }
     return;
@@ -876,6 +889,10 @@ function startPeer(host, attempt = 0) {
   }
 }
 function simulateGuest(now) {
+  if (!state.armed && setup.open) {
+    dev.setFakePressure(zeroCheck.active ? 0 : dev.fakePressure);
+    return;
+  }
   const time = state.elapsed(now) / 1000;
   const gesture = time % 8;
   const strength = gesture < 2 ? 30 + 25 * gesture :
@@ -886,7 +903,7 @@ function simulateGuest(now) {
     if (phase === "down") demoGesture++;
     const id = demoGesture + 1;
     receive({type:"touch", phase, id, epoch:state.epoch, stamp:now,
-      x:.51+.22*Math.cos(time*.72), y:.12+.71*Math.sin(gesture/8*Math.PI)**2},"remote");
+      x:.51+.22*Math.cos(time*.72), y:.08+.84*Math.sin(gesture/8*Math.PI)**2},"remote");
   } else if (state.armed && !state.until) {
     receive({type:"input", epoch:state.epoch, stamp:now, level:strength,
       touching: gesture < 7, touchX: 0.5 + 0.28 * Math.sin(time * 0.6),
@@ -907,19 +924,19 @@ function moveDevice(s,now) {
         (!briefTestUntil && !sensorFresh())) return;
     // Never queue speed changes behind an outstanding speed. Read a fresh
     // gesture at the next tick. Release, cutoff and a lower cap skip pacing.
-    if (drivingContact !== touch.contact) {
-      // A fast swipe can arrive before the first device tick. Always send
-      // the minimum first, including when a previous stop just completed.
-      drivingContact = touch.contact;
-      demand = 5;
-    } else if (speedSent <= powerLimits[VG] && now-sentAt < 250) return;
+    const first = drivingContact !== touch.contact;
+    demand = motorTarget(demand, powerLimits[VG], first || !!briefTestUntil);
+    if (!demand) return zero();
+    if (!first && speedSent <= powerLimits[VG] && now-sentAt < 250) return;
+    drivingContact = touch.contact;
     speedSent = demand;
     sentAt = now;
   }
   activeTarget = toy;
   activeOutput = true;
+  // Relay has already capped the absolute percentage. Transport scaling is 1:1.
   const write = dev.setOutput(toy,{ a: toy === "lush" ? demand * .65 : demand,b:s.b },
-    {hardwareCap:40,speedCap:20}).catch(e => halt(e.message));
+    {hardwareCap:40,speedCap:100}).catch(e => halt(e.message));
   if (toy === VG) {
     pendingSpeed = write;
     write.finally(() => { if (pendingSpeed === write) pendingSpeed = null; });
@@ -939,7 +956,7 @@ function tick() {
     if (preview) {
       if (state.armed) {
         const contact = toy === VG && touch.update(now,state,powerLimits[VG]);
-        const delta = toy === VG ? contact ? .32 + .18 * contact.speed : -1.7 :
+        const delta = toy === VG ? contact?.speed ? .32 + .036 * contact.speed : -1.7 :
           state.level > 0 && !state.until ? state.level * .018 : -1.7;
         pressure = Math.max(0,Math.min(100,pressure + delta));
         if (contact && !touch.marker && pressure >= 18) {
@@ -1009,8 +1026,9 @@ function renderHost(s, now) {
   $("touchLevel").style.height = contact && toy !== VG ? contactY * 100 + "%" : "0%";
   if (!visitor) mirrorArt(contact ? s.a/100+.12 : 0, contact ? 1-contactY : .5);
   put("time",timeText(s.played));
-  put("kpa",hasSignal ? pressure.toFixed(2) + " kPa" : "—");
-  $("touchState").textContent = contact ? "Touching" : "No touch";
+  put("kpa",hasSignal ? displayKpa(pressure) + " kPa" : "—");
+  $("touchState").textContent = toy === VG ? "Target · " + s.a + "% / " + s.powerLimit + "%" :
+    contact ? "Touching" : "No touch";
   if (contact) {
     $("fingerDot").style.left = contactX * 100 + "%";
     $("fingerDot").style.top = (1 - contactY) * 100 + "%";
@@ -1028,13 +1046,10 @@ function renderHost(s, now) {
             "% / B " +
             Math.round(s.b) +
             "%"
-          : toy === VG ? "Motor · " + (s.a / 5) + "%" : "Control " + Math.round(s.a) + "%"
+          : toy === VG ? "Motor target · " + s.a + "%" : "Control " + Math.round(s.a) + "%"
         : "Output stopped");
   put("hostEdge",String(s.edges));
-  $("reading").textContent =
-    now - sensorTime <= 1500
-      ? "Live pressure · " + pressure.toFixed(2) + " kPa"
-      : "Waiting for Civet";
+  if (setup.open) renderCalibration();
   if (owner === "self" || preview) render(s);
 }
 function position(e) {
@@ -1044,7 +1059,7 @@ function position(e) {
 }
 $("pad").onpointerdown = (e) => {
   if (pointer !== null || !snapshot?.armed || snapshot.held || document.hidden) return;
-  if (snapshot.toy === VG && (!e.isPrimary || e.button !== 0 ||
+  if (snapshot.toy === VG && (!snapshot.powerLimit || !e.isPrimary || e.button !== 0 ||
       (isGuest && clock()-lastSnapshot > LEASE))) return;
   e.preventDefault();
   e.currentTarget.setPointerCapture(e.pointerId);
@@ -1183,18 +1198,19 @@ $("self").onclick = () => arm("self");
 $("stop").onclick = () => halt("Stopped by host.");
 $("mid").onclick = midpoint;
 function applyCutoff(v) {
-  if (!Number.isFinite(v) || v <= calibration.Base || v > calibration.Full) {
-    $("cutoff").value = cutoff;
+  if (!Number.isFinite(v) || !Number.isFinite(calibration.Base) || !Number.isFinite(calibration.Full) ||
+      v <= calibration.Base || v > calibration.Full) {
+    showCutoff();
     status("Choose a cutoff above Base and at or below Full.");
     return;
   }
   cutoff = v;
   state.trend.reset();
-  $("cutoff").value = v;
+  showCutoff();
   save();
   handlePressure();
 }
-$("cutoff").onchange = () => applyCutoff($("cutoff").valueAsNumber);
+$("cutoff").onchange = () => applyCutoff(sensorKpa($("cutoff").valueAsNumber, calibration.Zero));
 function nudgeCutoff(step) {
   let next = Number((cutoff + step).toFixed(2));
   if (Number.isFinite(calibration.Full)) next = Math.min(next, calibration.Full);
@@ -1203,27 +1219,64 @@ function nudgeCutoff(step) {
 }
 $("cutLess").onclick = () => nudgeCutoff(-0.1);
 $("cutMore").onclick = () => nudgeCutoff(0.1);
-for (const k of keys) {
+function canCalibrate() {
+  return !visitor && !state.armed && !zeroCheck.active && !stopFailure && !stopping &&
+    !pendingSpeed && !switchingToy && !valve.busy && sensorFresh() && !document.hidden;
+}
+function renderCalibration() {
+  const ready = canCalibrate();
+  const hasZero = Number.isFinite(calibration.Zero);
+  $("calZero").disabled = !ready;
+  put("calZero", zeroCheck.active ? "Zeroing…" : "Zero Civet");
+  put("reading", sensorFresh() ? displayKpa(pressure) + " kPa" : "Waiting for Civet");
+  put("zeroDetail", zeroCheck.active ? "Keep pressure off" : hasZero ?
+    "Zero reference · " + calibration.Zero.toFixed(2) + " kPa" : "No zero recorded");
+  for (const k of keys.slice(1)) {
+    const b = $("cal" + k);
+    b.disabled = !ready || !hasZero;
+    put(k + "Value", Number.isFinite(calibration[k]) ? displayKpa(calibration[k]) + " kPa" : "Capture");
+  }
+}
+$("calZero").onclick = () => {
+  if (!setup.open || !canCalibrate()) return;
+  if (state.until && (clock() < state.until || pressure >= cutoff ||
+      (state.earlyAt !== null && pressure >= state.earlyAt)))
+    return status("Wait for cooldown and pressure recovery before zeroing.");
+  // A reset can change the sensor reference even if its reply is lost.
+  calibration = {};
+  cutoff = null;
+  state.trend.reset();
+  state.earlyAt = null;
+  save();
+  showCutoff();
+  status("Zeroing Civet. Keep pressure off until the readings settle.");
+  zeroCheck.start(dev);
+  updateSetup();
+};
+for (const k of keys.slice(1)) {
   let b = document.createElement("button");
   b.id = "cal" + k;
+  b.innerHTML = k + '<small id="' + k + 'Value"></small>';
   b.onclick = () => {
-    if (!dev.connected("civet") || clock() - sensorTime > 1500)
-      return status("Connect Civet and wait for a fresh reading.");
+    if (!setup.open || !canCalibrate() || !Number.isFinite(calibration.Zero)) return;
+    if (receiverDemo) dev.setFakePressure({Base:2,Half:8,Full:18}[k]);
     calibration[k] = pressure;
     if (k === "Half" || k === "Full") midpoint();
     save();
     updateSetup();
+    status(validCalibration() ? "Calibration ready. Check your cutoff before enabling control." :
+      "Capture Base, Half and Full in increasing order.");
   };
   $("captures").append(b);
 }
 try {
   const v = !visitor && !receiverDemo && JSON.parse(localStorage.getItem("relay.cal.v1"));
-  if (v?.calibration && Number.isFinite(v.cutoff)) {
+  if (v?.calibration && Number.isFinite(v.calibration.Zero)) {
     calibration = v.calibration;
-    cutoff = v.cutoff;
+    cutoff = Number.isFinite(v.cutoff) ? v.cutoff : null;
   }
 } catch {}
-$("cutoff").value = cutoff;
+showCutoff();
 updateSetup();
 function releaseLocalControls() {
   closeValve();
@@ -1239,6 +1292,7 @@ const timer = sessionClock({
     if (!visitor && (state.armed || activeOutput)) halt(reason);
   },
   hide() {
+    zeroCheck.cancel("Zero interrupted. Return to setup and try again.");
     releaseLocalControls();
     if (!visitor && state.armed && (owner !== "remote" || !options.background))
       halt(owner === "self" ? "Local test stopped." : "Background play is off. Enable the guest to continue.");
@@ -1288,7 +1342,7 @@ if (receiverDemo) {
   $("invite").disabled = true;
   calibration = {Zero: 0, Base: 2, Half: 8, Full: 18};
   cutoff = 13;
-  $("cutoff").value = cutoff;
+  showCutoff();
   await dev.setTest(true);
   await dev.connect(toy);
   await dev.connect("civet");

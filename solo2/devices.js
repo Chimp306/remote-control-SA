@@ -3,6 +3,7 @@ import {
   civetReportingCommand, parseCivetPressure, opossumFrames,
   lushFrame, vacuglideSpeed, vacuglideUrl,
 } from './protocol.js';
+import { civetZeroCommand } from '../app/devices.js';
 
 const KEYS = ['opossum', 'lush', 'vacuglide', 'civet'];
 const TOYS = KEYS.slice(0, 3);
@@ -138,6 +139,23 @@ export class DeviceManager {
   }
   tickFakePressure() {
     if (this.test && this.connected('civet')) this.onPressure(this.fakePressure, this.now());
+  }
+
+  async zeroCivet() {
+    const slot = this.slots.civet;
+    if (!this.connected('civet') || !slot.desired || slot.closing)
+      throw new Error('Connect Civet before resetting pressure.');
+    if (this.test) {
+      this.setFakePressure(0);
+      return;
+    }
+    const epoch = slot.epoch;
+    const result = await slot.queue.enqueue(async valid => {
+      if (!valid() || slot.epoch !== epoch || !this.connected('civet')) return superseded();
+      await write(slot.write, civetZeroCommand());
+      return { sent: valid() && slot.epoch === epoch };
+    }, { key: 'civet-zero' });
+    if (!result.sent) throw new Error('Civet reset interrupted. Reconnect and try again.');
   }
 
   async connect(key, { token } = {}) {

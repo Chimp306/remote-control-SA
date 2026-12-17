@@ -9,9 +9,9 @@
   <title>Relay · CTMP</title>
   <link rel="stylesheet" href="../app/studio.css?v=play-2">
   <link rel="stylesheet" href="./style.css?v=touch-1">
-  <link rel="stylesheet" href="./touch.css?v=presets-1">
+  <link rel="stylesheet" href="./touch.css?v=direct-1">
   <script defer src="./peerjs.min.js"></script>
-  <script type="module" src="./app.js?v=presets-1"></script>
+  <script type="module" src="./app.js?v=direct-1"></script>
 </head>
 <body>
   <svg class="definitions" width="0" height="0" aria-hidden="true">
@@ -109,6 +109,7 @@
               <div class="line"><label id="limitLabel" for="maxPower">Max toy power</label><strong><output id="maxValue">100%</output></strong></div>
               <input type="range" min="0" max="100" value="100" id="limitRange" aria-label="Adjust power limit">
               <div class="line"><small id="rangeInfo">Share of the toy’s range</small><div class="cluster percent"><input id="maxPower" type="number" inputmode="numeric" min="0" max="100" step="1" required value="100"><span>%</span><button type="submit">Apply</button></div></div>
+              <small id="speedHelp" hidden>Full swipe now requests the displayed motor speed. Raising the limit requires a new touch.</small>
             </form>
             <div>
               <div class="line">
@@ -208,9 +209,15 @@
       <label id="tokenField" hidden>Autoblow device token<input type="password" id="token" autocomplete="off"></label>
       <div class="pair" id="pairing"><button id="connectToy">Connect toy</button><button id="connectCivet">Connect Civet</button></div>
       <p class="meta" id="deviceStatus"></p>
-      <div class="divider line"><h3>Civet calibration</h3><small id="reading">Waiting for Civet</small></div>
-      <small>Hold each position and tap its button to capture the live reading.</small>
-      <div id="captures" class="pair"></div>
+      <section class="divider" id="calibration">
+        <div class="line"><h3>Civet calibration</h3><strong id="reading">Waiting for Civet</strong></div>
+        <div class="line zeroRow">
+          <button id="calZero" type="button" disabled>Zero Civet</button>
+          <small id="zeroDetail">No zero recorded</small>
+        </div>
+        <small>Remove all pressure before zeroing. Each reset clears the three readings below. Capture them again in order.</small>
+        <div id="captures"></div>
+      </section>
       <p id="setupStatus" class="meta" role="status"></p>
       <button class="primary" id="done">Done</button>
       <button id="self">Test my toy</button>
