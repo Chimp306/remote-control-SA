@@ -2,6 +2,9 @@
 export const VG = "vacuglide";
 export const LIMIT = 50;
 export const DEFAULT = 40;
+export const MINIMUM = 5;
+// Leave enough room for a thumb to reach both ends of the marked scale.
+export const TRACK_INSET = .08;
 export const LEASE = 450;
 export const cues = Object.freeze({
   perfect: "Perfect · keep that pace",
@@ -13,19 +16,22 @@ const unit = n => Math.min(1, Math.max(0, n));
 export const maxSpeed = limit => Number.isFinite(limit)
   ? Math.floor(Math.max(0, Math.min(LIMIT, limit))) : 0;
 
-// Relative travel means touching the top never jumps to maximum. Sliding
-// down to the floor re-anchors the gesture without requiring a new touch.
-export function travel(previous, y, lastY) {
-  return unit(previous + (unit(y) - unit(lastY)) / .82);
+// y is measured from the bottom of the pad. Both screens use the same
+// fixed scale, independent of the starting point and previous packets.
+export function padLevel(y) {
+  return unit((y - TRACK_INSET) / (1 - 2 * TRACK_INSET));
 }
-export function speedFor(distance, limit) {
-  return Number.isFinite(distance) ? Math.round(maxSpeed(limit) * unit(distance)) : 0;
+export function speedFor(level, limit) {
+  if (!Number.isFinite(level)) return 0;
+  const max = maxSpeed(limit);
+  const min = Math.min(MINIMUM, max);
+  return Math.round(min + (max - min) * unit(level));
 }
 export function motorTarget(speed, limit, minimumOnly = false) {
   return Math.min(maxSpeed(speed), maxSpeed(limit), minimumOnly ? 1 : LIMIT);
 }
-export function paceName(distance) {
-  return distance < .18 ? "Slow" : distance < .48 ? "Gentle" : distance < .71 ? "Steady" : "Brisk";
+export function paceName(level) {
+  return level < .18 ? "Slow" : level < .48 ? "Gentle" : level < .71 ? "Steady" : "Brisk";
 }
 export const hue = bar => bar >= .92 ? "#ff495c" : bar >= .73 ? "#ff9e66" : bar >= .4 ? "#ff78a9" : "#bf92ff";
 
@@ -75,7 +81,7 @@ export class TouchSession {
       this.release(now);
       return null;
     }
-    c.speed = c.initial ? 1 : speedFor(c.distance,limit);
+    c.speed = speedFor(padLevel(c.y),limit);
     return c;
   }
   input(msg, now, state, limit) {
@@ -92,22 +98,21 @@ export class TouchSession {
     if (!maxSpeed(limit) || !Number.isFinite(msg.stamp) || msg.stamp > now ||
         now - msg.stamp > LEASE || !Number.isFinite(msg.x) || !Number.isFinite(msg.y)) return;
     const x = unit(msg.x), y = unit(msg.y);
+    const speed = speedFor(padLevel(y),limit);
     if (msg.phase === "down" && msg.id > this.highest) {
       this.release(now);
       this.highest = msg.id;
-      this.contact = {id:msg.id,x,y,distance:0,initial:true,speed:1,stamp:msg.stamp,at:now,accounted:now};
+      this.contact = {id:msg.id,x,y,speed,stamp:msg.stamp,at:now,accounted:now};
     } else if (msg.phase === "move" && c && c.id === msg.id && msg.stamp >= c.stamp) {
       // A frozen state echo must not keep output alive.
       if (msg.stamp > c.stamp) c.at = now;
-      if (y !== c.y) c.initial = false;
-      c.distance = travel(c.distance,y,c.y);
-      Object.assign(c,{stamp:msg.stamp, x, y, speed:c.initial ? 1 : speedFor(c.distance,limit)});
+      Object.assign(c,{stamp:msg.stamp, x, y, speed});
     }
   }
   pin() {
     if (!this.contact) return false;
-    const {x,y,distance} = this.contact;
-    this.marker = {x,y,distance};
+    const {x,y} = this.contact;
+    this.marker = {x,y,distance:padLevel(y)};
     return true;
   }
   summary() {

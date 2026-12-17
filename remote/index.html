@@ -9,9 +9,9 @@
   <title>Relay · CTMP</title>
   <link rel="stylesheet" href="../app/studio.css?v=play-2">
   <link rel="stylesheet" href="./style.css?v=touch-1">
-  <link rel="stylesheet" href="./touch.css?v=direct-1">
+  <link rel="stylesheet" href="./touch.css?v=absolute-1">
   <script defer src="./peerjs.min.js"></script>
-  <script type="module" src="./app.js?v=direct-1"></script>
+  <script type="module" src="./app.js?v=absolute-1"></script>
 </head>
 <body>
   <svg class="definitions" width="0" height="0" aria-hidden="true">
@@ -109,7 +109,7 @@
               <div class="line"><label id="limitLabel" for="maxPower">Max toy power</label><strong><output id="maxValue">100%</output></strong></div>
               <input type="range" min="0" max="100" value="100" id="limitRange" aria-label="Adjust power limit">
               <div class="line"><small id="rangeInfo">Share of the toy’s range</small><div class="cluster percent"><input id="maxPower" type="number" inputmode="numeric" min="0" max="100" step="1" required value="100"><span>%</span><button type="submit">Apply</button></div></div>
-              <small id="speedHelp" hidden>Full swipe now requests the displayed motor speed. Raising the limit requires a new touch.</small>
+              <small id="speedHelp" hidden>Touching the top requests your maximum. Lifting stops the motor. Raising the limit requires a new touch.</small>
             </form>
             <div>
               <div class="line">
@@ -137,7 +137,10 @@
             <canvas id="padArt" aria-hidden="true"></canvas>
             <span class="axis" aria-hidden="true"><span>100</span><span>75</span><span>50</span><span>25</span><span>0</span></span>
             <i id="powerFill" class="glow" aria-hidden="true"></i>
-            <span class="touchScale" aria-hidden="true"><i id="paceFill"></i><b id="paceMark" hidden>♥</b></span>
+            <span class="touchScale" id="paceScale" aria-hidden="true" hidden>
+              <span id="paceMax"></span><i id="paceFill"></i><span id="paceMin"></span>
+              <b id="paceMark" hidden>♥</b>
+            </span>
             <span class="bloom" aria-hidden="true"></span>
             <span class="focus"><i data-icon="hand"></i><i class="print" aria-hidden="true"><svg><use href="#print"/></svg></i><span id="padTitle">Touch to set power</span><small id="padHint">Idle · 0% power</small></span>
             <span class="pin" id="guestPin" hidden aria-hidden="true">♥</span>

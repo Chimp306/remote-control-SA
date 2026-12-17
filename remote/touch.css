@@ -73,7 +73,11 @@
 .touchMode .focus>i.print{display:grid;width:92px;height:92px;border-radius:50%;color:var(--hue);border-color:color-mix(in srgb,currentColor 45%,transparent);background:#21172e;box-shadow:0 0 45px color-mix(in srgb,currentColor 20%,transparent),0 0 0 18px #b385ff08,0 0 0 34px #d690ff05;margin-bottom:.55rem}
 .focus .print svg{height:54px;width:48px}
 .touchMode #pad.contact .focus{display:none}
-.touchMode .touchScale{position:absolute;display:block;right:1.4rem;bottom:11%;height:78%;width:4px;border-radius:10px;background:#ffffff22}
+.touchMode .touchScale{position:absolute;display:block;right:1.4rem;inset-block:var(--track-inset);width:4px;border-radius:10px;background:#ffffff22;z-index:1}
+.touchScale span{position:absolute;right:1rem;font-size:.82rem;line-height:1;font-weight:600;color:#f7edf9;text-shadow:0 1px 4px #170b20;transform:translateY(-50%)}
+#paceMax{top:0}
+#paceMin{top:100%}
+.touchMode #pad.contact #paceFill::before{content:"";position:absolute;top:0;left:50%;width:10px;height:10px;transform:translate(-50%,-50%);border-radius:50%;background:var(--hue);border:2px solid white;box-shadow:0 0 8px #211227}
 .touchScale::after{content:"";position:absolute;inset:0 -4px;background:repeating-linear-gradient(0deg,transparent 0 calc(10% - 1px),#fff4 calc(10% - 1px) 10%)}
 .touchScale i{display:block;position:absolute;inset:auto 0 0;border-radius:inherit;background:var(--hue);box-shadow:0 0 16px var(--hue)}
 .touchScale b{position:absolute;right:-.4rem;transform:translateY(50%);font-size:1.15rem;color:#ff82ae;text-shadow:0 0 8px #181320}

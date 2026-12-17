@@ -1,4 +1,4 @@
-import { VG, cues, hue, paceName } from "./touch.js?v=direct-1";
+import { VG, cues, hue, padLevel, paceName, speedFor } from "./touch.js?v=absolute-1";
 
 const $ = id => document.getElementById(id);
 const put = (id, text) => { if ($(id).textContent !== text) $(id).textContent = text; };
@@ -24,19 +24,23 @@ function glow(element, s, x, y) {
   element.style.setProperty("--fx", clamp(x)*100 + "%");
   element.style.setProperty("--fy", (1-clamp(y))*100 + "%");
 }
-export function renderPad(s, active, x, y, distance) {
+export function renderPad(s, active, x, y) {
   if (s?.toy !== VG) return;
   glow($("pad"),s,x,y);
-  $("paceFill").style.height = (active ? distance*100 : 0) + "%";
+  const level = padLevel(y);
+  $("paceFill").style.height = (active ? level*100 : 0) + "%";
   $("powerFill").style.height = "0%";
-  const marked = active && s.marker && Math.abs(s.marker.distance-distance) <= .035;
-  const speed = active ? s.a : 0;
+  const marked = active && s.marker && Math.abs(s.marker.distance-level) <= .035;
+  const speed = active ? speedFor(level,s.powerLimit) : 0;
+  $("paceScale").hidden = !s.armed || !s.powerLimit;
+  put("paceMax",speedFor(1,s.powerLimit) + "%");
+  put("paceMin",speedFor(0,s.powerLimit) + "%");
   put("paceLabel", s.armed ? "Target · " + speed + "% / " + s.powerLimit + "%" : "No contact");
   put("padTitle",!s.armed ? "Waiting for host" : s.held ? "Cooling down" : !s.powerLimit ? "Speed off" :
-    active ? (marked ? "Perfect pace" : paceName(distance)) : "Hold anywhere");
+    active ? (marked ? "Perfect pace" : paceName(level)) : "Hold to play");
   put("padHint",!s.armed ? "Touch is off" : s.held ? "Wait for the signal to settle" :
-    !s.powerLimit ? "Waiting for the host" : active ? "Lift to stop" : "Start low · slide up for speed");
-  put("touchTip",active ? "Slide down to ease off" : "Lift to stop");
+    !s.powerLimit ? "Waiting for the host" : active ? "Lift to stop" : "Touch higher for more speed");
+  put("touchTip","Lift to stop");
 }
 export function mirror(s, contact) {
   if (s.toy !== VG) return;
@@ -51,7 +55,7 @@ export function guestDisplay(s) {
   $("guest").classList.toggle("touchMode",enabled);
   for (const id of ["responsePlot","touchFooter","trend"]) $(id).hidden = !enabled;
   $("choices").hidden = enabled;
-  $("pad").setAttribute("aria-label", enabled ? "Hold and slide for speed. Lift to stop" : "Power control pad");
+  $("pad").setAttribute("aria-label", enabled ? "Touch low for slow, high for fast. Lift to stop" : "Power control pad");
   $("bar").style.background = enabled ? hue(s.bar) : "";
   if (!enabled) {
     $("cueBanner").hidden = true;

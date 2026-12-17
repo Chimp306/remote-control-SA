@@ -1,8 +1,8 @@
 import { decorate, silk } from "../app/studio.js?v=14a";
 import { deviceFetch, sessionClock } from "../app/session-clock.js";
 import { playOptions } from "../app/play-options.js";
-import { VG, DEFAULT, LIMIT, LEASE, TouchSession, cues, travel, maxSpeed, motorTarget } from "./touch.js?v=direct-1";
-import { History, renderPad, guestDisplay, cue, mirror, edgeDetails } from "./touch-view.js?v=direct-1";
+import { VG, DEFAULT, LIMIT, LEASE, TRACK_INSET, TouchSession, cues, padLevel, speedFor, maxSpeed, motorTarget } from "./touch.js?v=absolute-1";
+import { History, renderPad, guestDisplay, cue, mirror, edgeDetails } from "./touch-view.js?v=absolute-1";
 import { ValveHold, valveWriter } from "./valves.js?v=1";
 import { Session, toys, modes } from "./session.js?v=presets-1";
 import { hostPresets } from "./stop-presets.js?v=presets-1";
@@ -19,6 +19,7 @@ const demo = new URLSearchParams(location.search).get("preview"),
 const receiverDemo = !isGuest && !preview && new URLSearchParams(location.search).get("demo") === "receiver";
 decorate();
 const padArt = silk($("padArt"));
+$("pad").style.setProperty("--track-inset", TRACK_INSET * 100 + "%");
 const mirrorArt = silk($("mirrorArt"));
 const timeText = seconds => [Math.floor(seconds / 60), seconds % 60].map(n => String(n).padStart(2,"0")).join(":");
 const put = (id, text) => { if ($(id).textContent !== text) $(id).textContent = text; };
@@ -56,9 +57,9 @@ $("toy").value = toy;
 const powerLimits = { opossum: 100, lush: 100, vacuglide: DEFAULT };
 const touch = new TouchSession();
 const responseHistory = new History();
-let distance = 0, gestureId = 0, demoGesture = -1, press = null, airNote = "";
+let gestureId = 0, demoGesture = -1, press = null, airNote = "";
 let stopping = null, speedSent = 0, sentAt = -Infinity, activeTarget = null;
-let cueTimer, pendingSpeed, switchingToy = false, lastCue = 0, sentDistance = 0, drivingContact = null;
+let cueTimer, pendingSpeed, switchingToy = false, lastCue = 0, sentLevel = 0, drivingContact = null;
 const hostTouch = () => !visitor && toy === VG;
 const privatePanel = $("privatePanel");
 const hostSignal = $("hostSignal");
@@ -253,11 +254,10 @@ function paintPad(sample) {
     $("myFinger").style.left = touchX * 100 + "%";
     $("myFinger").style.top = (1 - pos) * 100 + "%";
   }
-  renderPad(sample,active,touchX,pos,distance);
-  padArt(active ? sample?.toy === VG ? .18+.82*distance : setting / 100 : 0, active ? 1 - pos : .5);
+  renderPad(sample,active,touchX,pos);
+  padArt(active ? sample?.toy === VG ? .18+.82*padLevel(pos) : setting / 100 : 0, active ? 1 - pos : .5);
 }
 function clearTouch() {
-  distance = 0;
   level = 0;
   pointer = null;
   keyDown = false;
@@ -403,7 +403,9 @@ function updateSetup() {
   $("maxPower").max = $("limitRange").max = max;
   $("maxPower").step = $("limitRange").step = 1;
   put("limitLabel",toy === VG ? "Max motor speed" : "Max toy power");
-  put("rangeInfo",toy === VG ? (powerLimits[VG] ? "Guest range · 0–" + powerLimits[VG] + "%" : "Guest speed off") : "Share of the toy’s range");
+  const ceiling = powerLimits[VG], floor = speedFor(0, ceiling);
+  const range = floor === ceiling ? ceiling + "%" : floor + "–" + ceiling + "%";
+  put("rangeInfo",toy === VG ? (ceiling ? "While held · " + range : "Guest speed off") : "Share of the toy’s range");
   $("speedHelp").hidden = toy !== VG;
   $("limitRange").value = powerLimits[toy];
   $("limitRange").style.setProperty("--p",100 * powerLimits[toy] / max + "%");
@@ -726,7 +728,7 @@ function action(d) {
 function sendTouch(phase = "move") {
   if (!snapshot) return;
   if (snapshot.toy === VG) {
-    sentDistance = distance;
+    sentLevel = padLevel(pos);
     if (phase !== "end" && pointer === null) return;
     action({type:"touch",phase,id:gestureId,epoch:snapshot.epoch,stamp:snapshot.stamp,x:touchX,y:pos});
     return;
@@ -925,7 +927,9 @@ function moveDevice(s,now) {
     // Never queue speed changes behind an outstanding speed. Read a fresh
     // gesture at the next tick. Release, cutoff and a lower cap skip pacing.
     const first = drivingContact !== touch.contact;
-    demand = motorTarget(demand, powerLimits[VG], first || !!briefTestUntil);
+    // First contact uses its actual position. Only the sensor-free local
+    // hardware check is restricted to a 1% command.
+    demand = motorTarget(demand, powerLimits[VG], !!briefTestUntil);
     if (!demand) return zero();
     if (!first && speedSent <= powerLimits[VG] && now-sentAt < 250) return;
     drivingContact = touch.contact;
@@ -1065,7 +1069,6 @@ $("pad").onpointerdown = (e) => {
   e.currentTarget.setPointerCapture(e.pointerId);
   pointer = e.pointerId;
   gestureId++;
-  distance = 0;
   pos = lastY = position(e);
   lastMove = clock();
   level = pos === 1 ? 100 : $("input").value === "slider" ? pos * 100 : 0;
@@ -1076,15 +1079,19 @@ $("pad").onpointermove = (e) => {
   if (e.pointerId !== pointer) return;
   if (e.pointerType === "mouse" && !(e.buttons & 1)) return release();
   pos = position(e);
-  if (snapshot?.toy === VG) distance = travel(distance, pos, lastY);
+  if (snapshot?.toy === VG) {
+    const next = padLevel(pos);
+    if (Math.abs(next - sentLevel) >= .055 ||
+        (next !== sentLevel && (next === 0 || next === 1))) sendTouch();
+    paintPad(snapshot);
+    return;
+  }
   let now = clock(),
     speed = (Math.abs(pos - lastY) * 65000) / Math.max(12, now - lastMove);
   previousMotion = 0.35 * previousMotion + 0.65 * Math.min(100, speed);
   level = pos === 1 ? 100 : $("input").value === "slider" ? pos * 100 : previousMotion;
   lastY = pos;
   lastMove = now;
-  if (snapshot?.toy === VG && (Math.abs(distance-sentDistance) >= .055 ||
-      (distance !== sentDistance && (distance === 0 || distance === 1)))) sendTouch();
   paintPad(snapshot);
 };
 for (const event of ["pointerup", "pointercancel", "lostpointercapture"])

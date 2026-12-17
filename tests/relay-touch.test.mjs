@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { Session } from '../remote/session.js';
-import { TouchSession, speedFor, travel, LEASE, DEFAULT, LIMIT, maxSpeed, motorTarget } from '../remote/touch.js';
+import { TouchSession, speedFor, padLevel, TRACK_INSET, LEASE, DEFAULT, LIMIT, maxSpeed, motorTarget } from '../remote/touch.js';
 import { ValveHold, valveWriter, HOLD_MS } from '../remote/valves.js';
 import { DeviceManager } from '../solo2/devices.js';
 import { vacuglideSpeed } from '../solo2/protocol.js';
@@ -31,28 +31,28 @@ test('the host maps the full speed bar linearly to the selected motor percentage
       const speed = speedFor(i/1000,cap);
       assert.ok(speed >= last);
       assert.equal(vacuglideSpeed(motorTarget(speed,cap),100),speed);
-      assert.ok(speed <= cap);
+      assert.ok(speed >= Math.min(5,cap) && speed <= cap);
       speeds.add(speed);
       last = speed;
     }
-    assert.equal(speeds.size,1+cap);
+    assert.equal(speeds.size,1+cap-Math.min(5,cap));
   }
-  assert.equal(travel(0,.1,.77),0);
-  assert.equal(travel(0,1,.14),1);
-  assert.deepEqual([0,.25,.5,.75,1].map(x=>speedFor(x,40)),[0,10,20,30,40]);
+  assert.deepEqual([0,TRACK_INSET,.5,1-TRACK_INSET,1].map(padLevel),[0,0,.5,1,1]);
+  assert.deepEqual([0,.25,.5,.75,1].map(x=>speedFor(x,40)),[5,14,23,31,40]);
   assert.equal(motorTarget(90,40),40);
   assert.equal(motorTarget(41,40,true),1);
   assert.equal(motorTarget(41,0,true),0);
   assert.equal(motorTarget(NaN,50),0);
 });
 
-test('touch anywhere begins at one, release ends contact, continued or old packets cannot restart', () => {
+test('touch position sets speed from the first packet and old packets cannot restart after lift', () => {
   const {send,touch} = relay();
   send(frame(0,'move',1));
   assert.equal(touch.contact,null);
-  send({...frame(5,'down',1),level:100, speed:100});
-  assert.equal(touch.contact.speed,1);
+  send({...frame(5,'down',.5),level:100, speed:100});
+  assert.equal(touch.contact.speed,23);
   send(frame(105,'move',0));
+  assert.equal(touch.contact.speed,5);
   send(frame(205,'move',1));
   assert.equal(touch.contact.speed,40);
   send(frame(305,'end'));
@@ -60,10 +60,40 @@ test('touch anywhere begins at one, release ends contact, continued or old packe
   send(frame(405,'move',1));
   send(frame(505,'down',1));
   assert.equal(touch.contact,null);
-  send(frame(605,'down',.9,2));
-  assert.equal(touch.contact.speed,1);
+  send(frame(605,'down',1,2));
+  assert.equal(touch.contact.speed,40);
   send(frame(705,'end',0,1));
   assert.equal(touch.contact.id,2);
+});
+
+test('every starting point can reach the top and bottom without lifting or drifting', () => {
+  for (const start of [0,.08,.25,.5,.75,.92,1]) {
+    for (const cap of [1,4,5,10,27,40,50]) {
+      const {send,touch,state} = relay();
+      send(frame(0,'down',start),0,cap);
+      const initial = touch.contact.speed;
+      assert.equal(initial,speedFor(padLevel(start),cap));
+      for (const [i,y] of [1,.5,0,.5,1,.05,start].entries()) {
+        const now = 100*(i+1);
+        send(frame(now,'move',y),now,cap);
+        const expected = [cap,Math.round((Math.min(5,cap)+cap)/2),Math.min(5,cap),
+          Math.round((Math.min(5,cap)+cap)/2),cap,Math.min(5,cap),initial][i];
+        assert.equal(touch.update(now+10,state,cap).speed,expected);
+      }
+    }
+  }
+});
+
+test('a low host limit takes precedence over the 5% floor and zero cancels contact', () => {
+  const {send,touch,state} = relay();
+  send(frame(0,'down',0));
+  assert.equal(touch.contact.speed,5);
+  assert.equal(touch.update(50,state,3).speed,3);
+  send(frame(100,'move',1),100,3);
+  assert.equal(touch.contact.speed,3);
+  assert.equal(touch.update(150,state,0),null);
+  send(frame(200,'move',1),200,40);
+  assert.equal(touch.contact,null);
 });
 
 test('stale, invalid, backlogged and duplicated data never extend a hold indefinitely', () => {
@@ -98,7 +128,7 @@ test('Civet cutoff, held pressure and rearm require fresh contact after cooldown
   send(frame(32200,'down',1,3,1));
   assert.equal(touch.contact,null);
   send(frame(32300,'down',1,4,state.epoch));
-  assert.equal(touch.contact.speed,1);
+  assert.equal(touch.contact.speed,40);
   assert.equal(touch.summary().last,250);
   state.stop(32400);
   assert.equal(touch.update(32400,state,40),null);
@@ -107,20 +137,21 @@ test('Civet cutoff, held pressure and rearm require fresh contact after cooldown
   assert.equal(touch.contact,null);
 });
 
-test('Perfect stores finger and pace, summary counts contact and excludes idle time', () => {
+test('Perfect stores the absolute position on the scale and summary excludes idle time', () => {
   const {send,touch} = relay();
   assert.equal(touch.pin(),false);
   send(frame(0,'down',.1));
   send(frame(300,'move',.7));
   assert.ok(touch.pin());
   const marker = {...touch.marker};
+  assert.equal(marker.distance,padLevel(.7));
   send(frame(500,'end'));
   assert.deepEqual(touch.marker, marker);
   touch.edge(510);
   send(frame(10000,'down',.4,2));
   send(frame(10200,'move',.4,2));
   touch.edge(10300);
-  assert.deepEqual(touch.summary(),{active:800,common:1,longest:500,shortest:300,average:400,last:300,previous:500});
+  assert.deepEqual(touch.summary(),{active:800,common:6,longest:500,shortest:300,average:400,last:300,previous:500});
 });
 
 test('a zero cap cancels the current touch and raising it cannot resurrect that gesture', () => {
@@ -232,26 +263,26 @@ test('valve commands use only the selected endpoint and never start the motor',a
   assert.deepEqual(calls,['minus','plus'].flatMap(dir=>[true,false].map(value=>['/vacuglide/valve/stroke-'+dir,'PUT',{valveState:value}])));
 });
 
-test('slide back to zero without lifting, then move again within a lower cap', () => {
+test('sliding to the bottom keeps the motor target at 5% until lift', () => {
   const {send,touch,state} = relay();
   send(frame(0,'down',.08));
   send(frame(100,'move',.08));
-  assert.equal(touch.contact.speed,1);
-  send(frame(200,'move',.49));
-  assert.equal(touch.contact.speed,20);
-  send(frame(300,'move',.91));
+  assert.equal(touch.contact.speed,5);
+  send(frame(200,'move',.5));
+  assert.equal(touch.contact.speed,23);
+  send(frame(300,'move',1));
   assert.equal(touch.contact.speed,40);
   assert.equal(touch.update(350,state,15).speed,15);
   send(frame(400,'move',0),400,15);
-  assert.equal(touch.contact.speed,0);
-  send(frame(500,'move',1),500,15);
-  assert.equal(touch.contact.speed,15);
+  assert.equal(touch.contact.speed,5);
+  send(frame(500,'move',0),500,15);
+  assert.equal(touch.contact.speed,5);
   send(frame(600,'end'));
   assert.equal(touch.contact,null);
-  assert.equal(touch.summary().active,500);
+  assert.equal(touch.summary().active,600);
 });
 
-test('mock VacuGlide transport gets direct 1%, 20%, 40% and 50% targets then a stop', async () => {
+test('mock transport gets midpoint, maximum, floor and stop on lift in order', async () => {
   const requests = [];
   const dev = new DeviceManager({fetchImpl:async (url,options)=>{
     requests.push([new URL(url).pathname,options.body && JSON.parse(options.body)]);
@@ -259,9 +290,11 @@ test('mock VacuGlide transport gets direct 1%, 20%, 40% and 50% targets then a s
   }});
   await dev.connect('vacuglide',{token:'test'});
   requests.length = 0;
-  for(const [travel,cap,first] of [[1,40,true],[.5,40],[1,40],[1,50],[0,50]]) {
-    await dev.setOutput('vacuglide',{a:motorTarget(speedFor(travel,cap),cap,first)},{speedCap:100});
+  const {send,touch} = relay();
+  for(const packet of [frame(0,'down',.5),frame(300,'move',1),frame(600,'move',0),frame(900,'end')]) {
+    send(packet);
+    await dev.setOutput('vacuglide',{a:motorTarget(touch.contact?.speed,40)},{speedCap:100});
   }
-  assert.deepEqual(requests.filter(([url])=>url.endsWith('target-speed')).map(([,body])=>body.targetSpeed),[1,20,40,50]);
-  assert.equal(requests[4][0],'/vacuglide/target-speed/stop');
+  assert.deepEqual(requests.filter(([url])=>url.endsWith('target-speed')).map(([,body])=>body.targetSpeed),[23,40,5]);
+  assert.equal(requests[3][0],'/vacuglide/target-speed/stop');
 });
