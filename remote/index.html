@@ -9,9 +9,9 @@
   <title>Relay · CTMP</title>
   <link rel="stylesheet" href="../app/studio.css?v=play-2">
   <link rel="stylesheet" href="./style.css?v=touch-1">
-  <link rel="stylesheet" href="./touch.css?v=touch-1">
+  <link rel="stylesheet" href="./touch.css?v=presets-1">
   <script defer src="./peerjs.min.js"></script>
-  <script type="module" src="./app.js?v=play-2"></script>
+  <script type="module" src="./app.js?v=presets-1"></script>
 </head>
 <body>
   <svg class="definitions" width="0" height="0" aria-hidden="true">
@@ -80,7 +80,17 @@
           </section>
           <div class="card panel stack meters">
             <div class="line"><h2>Live activity</h2><p class="meta" id="activity">Output stopped</p></div>
-            <div id="hostSignal"><div class="line"><label>Arousal</label><i data-icon="heart"></i></div><div class="meter"><i id="hostBar"></i></div></div>
+            <div id="hostSignal">
+              <div class="line"><label>Arousal</label><i data-icon="heart"></i></div>
+              <div class="meter"><i id="hostBar"></i></div>
+              <div id="stopPresets" hidden>
+                <div class="presetHeading">
+                  <h3 id="presetLabel">Stop early</h3>
+                  <small id="presetTiming" role="status"></small>
+                </div>
+                <div class="presetButtons" id="presetButtons" role="group" aria-labelledby="presetLabel" aria-describedby="presetTiming"></div>
+              </div>
+            </div>
             <div><label for="hostTease">Tease meter</label><progress class="tease" id="hostTease" max="1" value="0"></progress></div>
           </div>
         </div>
@@ -219,7 +229,16 @@
         <div class="cluster"><button data-rest="15">15s</button><button data-rest="30">30s</button><button data-rest="60">60s</button></div>
         <p class="meta">Touch again once the timer ends and the signal settles.</p>
       </div>
-      <button id="rewardControls" hidden>Back to host controls</button>
+      <div id="stopRating" class="divider" hidden>
+        <h3 id="ratingLabel">How was that stop?</h3>
+        <div class="presetButtons" role="group" aria-labelledby="ratingLabel">
+          <button type="button" data-step="-1">Too early</button>
+          <button type="button" data-step="0">Just right</button>
+          <button type="button" data-step="1">Too close!</button>
+        </div>
+        <small id="ratingResult" role="status"></small>
+      </div>
+      <button id="rewardControls" hidden autofocus>Back to host controls</button>
       <button class="stop" id="rewardStop" hidden><i data-icon="stop"></i>Stop session</button>
     </div>
   </dialog>

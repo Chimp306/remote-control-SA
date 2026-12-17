@@ -4,7 +4,8 @@ import { playOptions } from "../app/play-options.js";
 import { VG, DEFAULT, LIMIT, LEASE, TouchSession, cues, travel, maxSpeed } from "./touch.js?v=1";
 import { History, renderPad, guestDisplay, cue, mirror, edgeDetails } from "./touch-view.js?v=1";
 import { ValveHold, valveWriter } from "./valves.js?v=1";
-import { Session, toys, modes } from "./session.js?v=play-2";
+import { Session, toys, modes } from "./session.js?v=presets-1";
+import { hostPresets } from "./stop-presets.js?v=presets-1";
 import { DeviceManager } from "../solo2/devices.js";
 const $ = (id) => document.getElementById(id),
   clock = () => performance.now();
@@ -67,9 +68,20 @@ $("mode").value = "Chase";
 const state = new Session(),
   keys = ["Zero", "Base", "Half", "Full"];
 const options = visitor ? null : playOptions($("play-options"), receiverDemo, () => {
-  state.trend.reset();
+  if (!hostTouch()) state.trend.reset();
   if (state.armed && owner === "remote" && !receiverDemo)
     status(options.background ? "Guest enabled · background play on" : "Guest enabled · background play off");
+});
+const prediction = visitor ? null : hostPresets({
+  demo: receiverDemo,
+  previousLead: options.lead,
+  enabled: hostTouch,
+  canRate: () => owner === "remote" && state.armed && state.until > clock() && $("reward").open,
+  onChange() {
+    // Recheck the same sample, never invent a new reading or release a cooldown.
+    if (activeOutput && !briefTestUntil && !state.until && clock() - sensorTime <= 350)
+      handlePressure();
+  },
 });
 const status = (s) => {
   put("status", s);
@@ -283,8 +295,10 @@ function halt(reason) {
 }
 function handlePressure() {
   const now = clock();
-  const lead = activeOutput && !briefTestUntil ? options?.lead : 0;
-  if (state.pressure(pressure, cutoff, now, calibration.Base, lead)) {
+  const preset = hostTouch() ? prediction.current : null;
+  const lead = activeOutput && !briefTestUntil ? (preset?.lead ?? options?.lead) : 0;
+  const timing = preset ? {startPercent: preset.startPercent, sampledAt: sensorTime} : undefined;
+  if (state.pressure(pressure, cutoff, now, calibration.Base, lead, timing)) {
     if (toy === VG) {
       touch.edge(now);
       closeValve();
@@ -349,6 +363,8 @@ $("setup").onclick = $("devices").onclick = () => {
 $("done").onclick = $("closeSetup").onclick = () => setup.close();
 function updateSetup() {
   privatePanel.hidden = !hostTouch();
+  $("stopPresets").hidden = !hostTouch() || !!briefTestUntil;
+  options?.setSensed(!hostTouch());
   $("connectToy").disabled = switchingToy;
   $("host").classList.toggle("vgHost",hostTouch());
   if (hostTouch()) {
@@ -578,11 +594,13 @@ function updateReward(s) {
   }
   edgeDetails(s,visitor || owner === "self");
   $("rewardControls").hidden = !hostTouch() || owner !== "remote";
+  $("stopRating").hidden = $("rewardControls").hidden;
   $("rewardTime").textContent = rest + "s";
   $("rewardPlayed").textContent = Number.isFinite(played)
     ? Math.floor(played / 60) + ":" + String(played % 60).padStart(2, "0")
     : "—";
   if (!newEdge) return;
+  if (!$("stopRating").hidden) prediction.beginCooldown();
   $("rewardCount").textContent = "Edge " + edges;
   if (!reward.open) reward.showModal();
 }

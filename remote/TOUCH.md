@@ -10,11 +10,25 @@ Select VacuGlide in Devices, or open `/remote/?toy=vacuglide`. The host enters t
 - The host chooses 0–50% of Relay’s 20% VacuGlide range in steps of five. The default of 40% allows motor targets from 1% to 8%. The highest cap allows 10%. Zero cancels contact.
 - Perfect marks the guest’s position and relative pace. Slower and Close send messages. Pause disarms control and requires a fresh host grant. The guest and host can both stop playback.
 
+## Stop early
+
+Use the buttons below the live pressure bar to change prediction while the guest is playing. The percentage is measured from Base to your Civet cutoff. It sets where a rising trend can trigger a stop. Reaching the percentage alone does nothing.
+
+| Setting | Prediction starts | Look ahead |
+| --- | ---: | ---: |
+| Default | 88% | 0.35 s |
+| Cautious | 75% | 0.50 s |
+| Extra cautious | 60% | 0.75 s |
+
+The host can rate each stop once during cooldown. **Too early** steps down one level, **Just right** keeps the setting and **Too close!** steps up one level. **Back to host controls** lets you choose any level. The timer, recovery checks and absolute cutoff stay in effect. A sudden jump may give no advance warning.
+
+The selection stays in this browser. The guest receives neither the choice nor your feedback. If you previously selected 0.5 or 0.75 seconds, Relay starts with the corresponding preset. Other previous settings start at Default. The receiver demo uses temporary settings.
+
 ## Switching apps
 
 Background play is on by default. While the host uses another app the guest can keep controlling the pad. The host’s private valve holds end on switching away. Local tests always stop. Disabling Background play disarms the guest when the host page is hidden. A browser freeze or timing gap requests a stop. Keep physical controls handy in case Android suspends the page before delivery.
 
-With Stop early enabled, a rising Civet signal near cutoff can trigger the cooldown early. The timer must finish and pressure must fall below both the original cutoff and the reading that triggered the early stop. The guest then needs a new touch. See the [shared controls](../README.md#switching-apps-and-stopping-early) for timing options.
+After an early stop, the timer must finish and pressure must fall below both the cutoff and the reading that triggered the early stop. The guest then needs a new touch.
 
 ## Guest controls
 

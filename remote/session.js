@@ -1,5 +1,5 @@
 import { samplePattern } from "../solo2/patterns.js";
-import { CivetLead } from "../app/civet-lead.js";
+import { CivetLead } from "../app/civet-lead.js?v=presets-1";
 
 export const toys = {
   opossum: "Opossum",
@@ -58,10 +58,10 @@ export class Session {
     if (this.until) this.until += (next - this.seconds) * 1000;
     this.seconds = next;
   }
-  pressure(value, cutoff, now, base, lead = 0) {
+  pressure(value, cutoff, now, base, lead = 0, {startPercent, sampledAt = now} = {}) {
     if (!this.armed) return;
     if (!this.latched && !this.until &&
-        (value >= cutoff || this.trend.approaching(value, now, base, cutoff, lead))) {
+        (value >= cutoff || this.trend.approaching(value, sampledAt, base, cutoff, lead, startPercent))) {
       this.earlyAt = value < cutoff ? value : null;
       this.latched = true;
       this.edges++;

@@ -25,7 +25,7 @@ The clock uses a worker, a page timer and live Civet or guest events. Hidden hos
 
 **Stop early** defaults to 0.35 seconds. Options are Off, 0.2, 0.35, 0.5 and 0.75 seconds. Within the final 12% of the Base-to-cutoff span the app estimates time to cutoff from rising readings over the last half second. An anticipated cutoff requests zero and counts once towards the normal cooldown. A sudden jump to the cutoff always triggers the original immediate stop. Actual timing depends on the readings, connection and device. Manual with Civet off has no automatic cutoff.
 
-Both settings are remembered in this browser across Solo and the Relay host. Demos use temporary settings.
+Both settings are remembered in this browser across Solo and the Relay host. For VacuGlide, Relay uses its own [three Stop early presets and cooldown feedback](remote/TOUCH.md#stop-early). Demos use temporary settings.
 
 ## Development
 

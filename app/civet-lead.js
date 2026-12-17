@@ -7,7 +7,7 @@ export class CivetLead {
   constructor() { this.reset(); }
   reset() { this.samples = []; }
 
-  approaching(value, at, base, cutoff, lead) {
+  approaching(value, at, base, cutoff, lead, startPercent = 88) {
     if (!leadTimes.includes(lead) || !lead || ![value,at,base,cutoff].every(Number.isFinite) ||
         cutoff <= base || value >= cutoff) {
       this.reset();
@@ -22,7 +22,8 @@ export class CivetLead {
     // Ignore isolated spikes, plateaux, falling signals and changes far
     // from cutoff. Require a rise in both halves of the recent window.
     const span = at - points[0].at;
-    if (points.length < 3 || span < 120 || value < cutoff - .12 * (cutoff - base) ||
+    const threshold = cutoff - (100 - startPercent) / 100 * (cutoff - base);
+    if (points.length < 3 || span < 120 || value < threshold ||
         value <= points.at(-2).value) return false;
     // Pick the closest interior sample. A small amount of Bluetooth
     // jitter can put the second of three readings just before halfway.
