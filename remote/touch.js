@@ -1,17 +1,11 @@
 // All VacuGlide speeds are whole motor percentages. Only the host sets the cap.
 export const VG = "vacuglide";
-export const LIMIT = 50;
+export const LIMIT = 100;
 export const DEFAULT = 40;
 export const MINIMUM = 5;
 // Leave enough room for a thumb to reach both ends of the marked scale.
 export const TRACK_INSET = .08;
 export const LEASE = 450;
-export const cues = Object.freeze({
-  perfect: "Perfect · keep that pace",
-  slower: "A little slower",
-  close: "Getting close",
-  pause: "Paused by host",
-});
 const unit = n => Math.min(1, Math.max(0, n));
 export const maxSpeed = limit => Number.isFinite(limit)
   ? Math.floor(Math.max(0, Math.min(LIMIT, limit))) : 0;
@@ -41,7 +35,6 @@ export class TouchSession {
     this.round = 0;
     this.builds = [];
     this.times = new Map();
-    this.marker = null;
     this.reset();
   }
   reset() {
@@ -108,12 +101,6 @@ export class TouchSession {
       if (msg.stamp > c.stamp) c.at = now;
       Object.assign(c,{stamp:msg.stamp, x, y, speed});
     }
-  }
-  pin() {
-    if (!this.contact) return false;
-    const {x,y} = this.contact;
-    this.marker = {x,y,distance:padLevel(y)};
-    return true;
   }
   summary() {
     const counted = this.builds.length;

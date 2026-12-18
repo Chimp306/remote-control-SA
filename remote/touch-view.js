@@ -1,4 +1,4 @@
-import { VG, cues, hue, padLevel, paceName, speedFor } from "./touch.js?v=absolute-1";
+import { VG, hue, padLevel, paceName, speedFor } from "./touch.js?v=range-1";
 
 const $ = id => document.getElementById(id);
 const put = (id, text) => { if ($(id).textContent !== text) $(id).textContent = text; };
@@ -10,13 +10,6 @@ const stamp = ms => {
 const clamp = x => Math.min(1, Math.max(0,x || 0));
 const path = (rows, readX, readY) => rows.map((point,i) => (i ? "L" : "M") +
   readX(point,i).toFixed(1) + " " + (72-68*clamp(readY(point))).toFixed(1)).join(" ");
-const point = (id, p) => {
-  const node = $(id);
-  node.hidden = !p;
-  if (!p) return;
-  node.style.left = Math.min(96,Math.max(4,100*p.x)) + "%";
-  node.style.top = Math.min(94,Math.max(6,100*(1-p.y))) + "%";
-};
 function glow(element, s, x, y) {
   const shade = hue(s?.bar ?? 0);
   element.style.setProperty("--hue", shade);
@@ -30,14 +23,13 @@ export function renderPad(s, active, x, y) {
   const level = padLevel(y);
   $("paceFill").style.height = (active ? level*100 : 0) + "%";
   $("powerFill").style.height = "0%";
-  const marked = active && s.marker && Math.abs(s.marker.distance-level) <= .035;
   const speed = active ? speedFor(level,s.powerLimit) : 0;
   $("paceScale").hidden = !s.armed || !s.powerLimit;
   put("paceMax",speedFor(1,s.powerLimit) + "%");
   put("paceMin",speedFor(0,s.powerLimit) + "%");
   put("paceLabel", s.armed ? "Target · " + speed + "% / " + s.powerLimit + "%" : "No contact");
   put("padTitle",!s.armed ? "Waiting for host" : s.held ? "Cooling down" : !s.powerLimit ? "Speed off" :
-    active ? (marked ? "Perfect pace" : paceName(level)) : "Hold to play");
+    active ? paceName(level) : "Hold to play");
   put("padHint",!s.armed ? "Touch is off" : s.held ? "Wait for the signal to settle" :
     !s.powerLimit ? "Waiting for the host" : active ? "Lift to stop" : "Touch higher for more speed");
   put("touchTip","Lift to stop");
@@ -48,7 +40,6 @@ export function mirror(s, contact) {
   glow(surface,s,contact?.x,contact?.y);
   surface.classList.toggle("tracking",!!contact);
   $("hostBar").style.background = hue(s.bar);
-  point("hostPin",s.marker);
 }
 export function guestDisplay(s) {
   const enabled = s.toy === VG;
@@ -57,27 +48,10 @@ export function guestDisplay(s) {
   $("choices").hidden = enabled;
   $("pad").setAttribute("aria-label", enabled ? "Touch low for slow, high for fast. Lift to stop" : "Power control pad");
   $("bar").style.background = enabled ? hue(s.bar) : "";
-  if (!enabled) {
-    $("cueBanner").hidden = true;
-    $("guestPin").hidden = true;
-    return;
-  }
+  if (!enabled) return;
   put("trend",!s.armed ? "Offline" : s.held ? "Rest" :
     s.bar >= .92 ? "Near cutoff" : s.bar >= .73 ? "Close" : s.bar >= .40 ? "Building" : "Low");
   $("trend").style.color = hue(s.bar);
-  point("guestPin", s.armed && s.marker);
-  $("paceMark").hidden = !s.armed || !s.marker;
-  if (s.marker) $("paceMark").style.bottom = clamp(s.marker.distance) * 100 + "%";
-}
-let cueTimer;
-export function cue(code) {
-  if (!Object.hasOwn(cues,code)) return;
-  clearTimeout(cueTimer);
-  const banner = $("cueBanner");
-  put("cueText",cues[code]);
-  banner.hidden = false;
-  banner.dataset.cue = code;
-  cueTimer = setTimeout(() => { banner.hidden = true; },4800);
 }
 
 export function edgeDetails(s, canChoose) {

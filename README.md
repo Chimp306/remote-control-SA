@@ -15,7 +15,7 @@ Adaptive requires Civet. Slow burn, Tease and Wildcard vary the time to build po
 
 Manual runs a chosen pattern or shuffles at each edge, with optional Civet cutoff. When enabled it uses the same release check and random rests. Solo starts with a 15-minute session limit. Pause preserves the timer, edge count and remaining cooldown. Stop keeps a summary until the next Start. Setup and pattern selection pause active play. A timing gap over 500 ms, loss of required hardware or stale Civet readings interrupt playback. Reconnection never authorises output. Press Escape to stop.
 
-Both pages use the device manager under `solo2/`. Relay's VacuGlide limit is a direct motor percentage, adjustable from 0% to 50% and initially set to 40%. Solo Adaptive ceilings remain 40% for Opossum, 65% for Lush Mini and 35% for VacuGlide. The graphs show requested levels. VacuGlide uses the Autoblow cloud with its device token. Speed changes are spaced out. A cutoff or Stop takes priority. Keep physical controls accessible because Bluetooth loss, network delays and browser suspension can prevent delivery of a stop.
+Both pages use the device manager under `solo2/`. Relay's VacuGlide limit is a direct motor percentage, adjustable from 0% to 100% and initially set to 40%. Solo Adaptive ceilings remain 40% for Opossum, 65% for Lush Mini and 35% for VacuGlide. The graphs show requested levels. VacuGlide uses the Autoblow cloud with its device token. Speed changes are spaced out. A cutoff or Stop takes priority. Keep physical controls accessible because Bluetooth loss, network delays and browser suspension can prevent delivery of a stop.
 
 ## Switching apps and stopping early
 

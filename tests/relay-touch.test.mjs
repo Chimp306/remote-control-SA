@@ -18,9 +18,10 @@ function relay() {
 
 test('the host maps the full speed bar linearly to the selected motor percentage', () => {
   assert.equal(DEFAULT,40);
-  assert.equal(LIMIT,50);
+  assert.equal(LIMIT,100);
   assert.equal(maxSpeed(DEFAULT),40);
-  assert.equal(maxSpeed(100),50);
+  assert.equal(maxSpeed(100),100);
+  assert.equal(maxSpeed(101),100);
   assert.equal(maxSpeed(0),0);
   assert.equal(maxSpeed(-100),0);
   assert.equal(speedFor(.9,NaN),0);
@@ -68,7 +69,7 @@ test('touch position sets speed from the first packet and old packets cannot res
 
 test('every starting point can reach the top and bottom without lifting or drifting', () => {
   for (const start of [0,.08,.25,.5,.75,.92,1]) {
-    for (const cap of [1,4,5,10,27,40,50]) {
+    for (const cap of [1,4,5,10,27,40,50,51,75,99,100]) {
       const {send,touch,state} = relay();
       send(frame(0,'down',start),0,cap);
       const initial = touch.contact.speed;
@@ -137,21 +138,33 @@ test('Civet cutoff, held pressure and rearm require fresh contact after cooldown
   assert.equal(touch.contact,null);
 });
 
-test('Perfect stores the absolute position on the scale and summary excludes idle time', () => {
+test('session summary counts contact and excludes idle time', () => {
   const {send,touch} = relay();
-  assert.equal(touch.pin(),false);
   send(frame(0,'down',.1));
   send(frame(300,'move',.7));
-  assert.ok(touch.pin());
-  const marker = {...touch.marker};
-  assert.equal(marker.distance,padLevel(.7));
   send(frame(500,'end'));
-  assert.deepEqual(touch.marker, marker);
   touch.edge(510);
   send(frame(10000,'down',.4,2));
   send(frame(10200,'move',.4,2));
   touch.edge(10300);
   assert.deepEqual(touch.summary(),{active:800,common:6,longest:500,shortest:300,average:400,last:300,previous:500});
+});
+
+test('the host controls the full motor range and reductions override a guest at the top', () => {
+  const {state,send,touch} = relay();
+  send({...frame(0,'down',1),powerLimit:100,speed:100});
+  assert.equal(touch.contact.speed,40);
+  send(frame(50,'end'));
+  send(frame(100,'down',1,2),100,100);
+  assert.equal(touch.contact.speed,100);
+  assert.equal(touch.update(150,state,75).speed,75);
+  send({...frame(200,'move',1,2),powerLimit:100,speed:100},200,51);
+  assert.equal(touch.contact.speed,51);
+  send(frame(250,'move',0,2),250,51);
+  assert.equal(touch.contact.speed,5);
+  send(frame(300,'end',0,2),300,51);
+  assert.equal(touch.contact,null);
+  assert.equal(motorTarget(100,100,true),1);
 });
 
 test('a zero cap cancels the current touch and raising it cannot resurrect that gesture', () => {
@@ -282,7 +295,7 @@ test('sliding to the bottom keeps the motor target at 5% until lift', () => {
   assert.equal(touch.summary().active,600);
 });
 
-test('mock transport gets midpoint, maximum, floor and stop on lift in order', async () => {
+for (const cap of [40,50,75,100]) test('mock transport gets midpoint, maximum, floor and stop for ' + cap + '%', async () => {
   const requests = [];
   const dev = new DeviceManager({fetchImpl:async (url,options)=>{
     requests.push([new URL(url).pathname,options.body && JSON.parse(options.body)]);
@@ -292,9 +305,9 @@ test('mock transport gets midpoint, maximum, floor and stop on lift in order', a
   requests.length = 0;
   const {send,touch} = relay();
   for(const packet of [frame(0,'down',.5),frame(300,'move',1),frame(600,'move',0),frame(900,'end')]) {
-    send(packet);
-    await dev.setOutput('vacuglide',{a:motorTarget(touch.contact?.speed,40)},{speedCap:100});
+    send(packet,packet.stamp,cap);
+    await dev.setOutput('vacuglide',{a:motorTarget(touch.contact?.speed,cap)},{speedCap:100});
   }
-  assert.deepEqual(requests.filter(([url])=>url.endsWith('target-speed')).map(([,body])=>body.targetSpeed),[23,40,5]);
+  assert.deepEqual(requests.filter(([url])=>url.endsWith('target-speed')).map(([,body])=>body.targetSpeed),[Math.round((cap+5)/2),cap,5]);
   assert.equal(requests[3][0],'/vacuglide/target-speed/stop');
 });

@@ -15,8 +15,8 @@ Every reset invalidates the previous calibration. Capture **Base**, **Half** and
 - **Hold to seal** opens Stroke −. **Let air in** opens Stroke +. The controls are local to the host and independent of the pad. They do not start the motor. Set the short mechanical stroke on the unit. The app cannot read the seal, position or vacuum pressure.
 - Releasing either button requests closure. A two-second timer also requests closure on a long hold. A delayed open triggers a second close after it resolves. The app blocks further commands on a failed valve operation. Check the unit directly, then use Devices to reconnect at zero. A closed valve does not release existing vacuum. Network interruptions or browser suspension can delay or prevent delivery. Keep the physical controls accessible.
 - The app does not run timed suction pulses. The [manufacturer’s API](https://developers.autoblow.com/reference/http-api-v1-vacuglide/) exposes two independent valves without an identified Medium maintenance preset.
-- **Max motor speed** sets the VacuGlide motor target ceiling directly in 1% steps from 0% to 50%. The default is 40%. The bottom of the pad requests 5% unless the ceiling is lower. A ceiling of 1–5% gives a constant speed while held. Raising the ceiling or setting it to zero cancels the current touch. Lowering it limits the next command and requests a stop if a higher speed is still in transit.
-- Perfect marks the guest’s position and relative pace. Slower and Close send messages. Pause disarms control and requires a fresh host grant. The guest and host can both stop playback.
+- **Max motor speed** sets the VacuGlide motor target ceiling directly in 1% steps from 0% to 100%. The default is 40%. The bottom of the pad requests 5% unless the ceiling is lower. A ceiling of 1–5% gives a constant speed while held. Raising the ceiling or setting it to zero cancels the current touch. Lowering it limits the next command and requests a stop if a higher speed is still in transit.
+- Both the host and the guest can press **Stop**. The host must enable control again before a new touch can start playback.
 
 ## Stop early
 
@@ -49,7 +49,7 @@ The 30-second graph compares relative pace with the calibrated Civet signal. The
 ## Testing
 
 - `/remote/?demo=receiver&toy=vacuglide` simulates the host and valves.
-- `/remote/?preview=vacuglide` simulates the guest pad, feedback and cooldown.
+- `/remote/?preview=vacuglide` simulates the guest pad and cooldown.
 - `node --test tests/*.test.mjs remote/*.test.mjs solo2/tests/*.test.mjs` runs the suites with mock transports.
 
 The simulations do not establish actual valve direction, motor movement or cloud response times on a physical device.

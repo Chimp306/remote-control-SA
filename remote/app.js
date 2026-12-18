@@ -1,8 +1,8 @@
 import { decorate, silk } from "../app/studio.js?v=14a";
 import { deviceFetch, sessionClock } from "../app/session-clock.js";
 import { playOptions } from "../app/play-options.js";
-import { VG, DEFAULT, LIMIT, LEASE, TRACK_INSET, TouchSession, cues, padLevel, speedFor, maxSpeed, motorTarget } from "./touch.js?v=absolute-1";
-import { History, renderPad, guestDisplay, cue, mirror, edgeDetails } from "./touch-view.js?v=absolute-1";
+import { VG, DEFAULT, LIMIT, LEASE, TRACK_INSET, TouchSession, padLevel, speedFor, maxSpeed, motorTarget } from "./touch.js?v=range-1";
+import { History, renderPad, guestDisplay, mirror, edgeDetails } from "./touch-view.js?v=range-1";
 import { ValveHold, valveWriter } from "./valves.js?v=1";
 import { Session, toys, modes } from "./session.js?v=presets-1";
 import { hostPresets } from "./stop-presets.js?v=presets-1";
@@ -59,7 +59,7 @@ const touch = new TouchSession();
 const responseHistory = new History();
 let gestureId = 0, demoGesture = -1, press = null, airNote = "";
 let stopping = null, speedSent = 0, sentAt = -Infinity, activeTarget = null;
-let cueTimer, pendingSpeed, switchingToy = false, lastCue = 0, sentLevel = 0, drivingContact = null;
+let pendingSpeed, switchingToy = false, sentLevel = 0, drivingContact = null;
 const hostTouch = () => !visitor && toy === VG;
 const privatePanel = $("privatePanel");
 const hostSignal = $("hostSignal");
@@ -167,12 +167,6 @@ function renderPrivate() {
   put("airStatus", stopFailure ? airNote || "Stop unconfirmed. Check the device." :
     !connected ? "Connect VacuGlide to use the valves." :
       airNote || (receiverDemo ? "Demo only · hold either button for up to 2s." : "Release to close · 2s limit per hold. Cloud commands can lag."));
-  const canSend = state.armed && owner === "remote" && !state.until;
-  for (const button of document.querySelectorAll("[data-cue]")) {
-    const key = button.dataset.cue;
-    button.disabled = !canSend || (key === "perfect" && !touch.contact);
-    if (key === "perfect") button.setAttribute("aria-pressed",String(!!touch.marker));
-  }
 }
 function closeValve(reason) {
   press = null;
@@ -208,19 +202,6 @@ if (!visitor) {
     button.onkeyup = e => { if (press === id && [" ","Enter"].includes(e.key)) closeValve(); };
     button.onblur = () => { if (press === id) closeValve(); };
   }
-  for (const btn of document.querySelectorAll("[data-cue]")) btn.onclick = () => {
-    if (!hostTouch() || !state.armed || owner !== "remote" || state.until) return;
-    const key = btn.dataset.cue;
-    if (!Object.hasOwn(cues,key)) return;
-    touch.update(clock(),state,powerLimits[VG]);
-    if (key === "perfect" && !touch.pin()) return;
-    send({type:"feedback",key,epoch:state.epoch});
-    if (key === "pause") halt("Paused by host. Enable the guest to resume.");
-    clearTimeout(cueTimer);
-    put("cueStatus", cues[key]);
-    cueTimer = setTimeout(() => put("cueStatus",""),4500);
-    renderPrivate();
-  };
 }
 function markFailure(message) {
   stopFailure = true;
@@ -231,7 +212,6 @@ function resetTouch() {
   Object.assign(touch, new TouchSession());
   responseHistory.clear();
   demoGesture = -1;
-  put("cueStatus","");
 }
 
 function paintPad(sample) {
@@ -396,7 +376,6 @@ function updateSetup() {
   } else if (hostSignal.parentElement !== hostMeters) {
     hostMeters.firstElementChild.after(hostSignal);
     $("hostBar").style.background = "";
-    $("hostPin").hidden = true;
   }
   $("receiverDemoLink").href = (receiverDemo ? "?toy=" : "?demo=receiver&toy=") + toy;
   const max = toy === VG ? LIMIT : 100;
@@ -508,7 +487,7 @@ function current() {
   b *= scale;
   return {
     type: "state",
-    ...(toy === VG && { stats:touch.summary(), marker:touch.marker, pace:a / Math.max(1, powerLimits[VG]) }),
+    ...(toy === VG && { stats:touch.summary(), pace:a / Math.max(1, powerLimits[VG]) }),
     powerLimit: toy === VG && briefTestUntil ? Math.min(1,powerLimits[VG]) : powerLimits[toy],
     inputCeiling: briefTestUntil ? 10 : 100,
     toy,
@@ -765,7 +744,8 @@ function closeRoom(message) {
   $("invite").hidden = false;
   if (owner === "remote" || isGuest) halt(message);
   if (isGuest) {
-    $("guestPin").hidden = $("paceMark").hidden = $("cueBanner").hidden = true;
+    $("paceScale").hidden = true;
+    put("paceLabel","No contact");
     put("padTitle","Connection closed");
     put("padHint","Reopen your guest link");
     $("minus").disabled = $("plus").disabled = true;
@@ -822,9 +802,6 @@ function wire(c, host) {
       }
       receive(d, "remote");
       if (document.hidden && state.armed) timer.pulse();
-    }
-    else if (d?.type === "feedback" && snapshot?.toy === VG && snapshot.armed && snapshot.epoch === d.epoch) {
-      cue(d.key);
     } else if (d?.type === "state") {
       render(d);
       send({ type: "heartbeat", stamp: d.stamp });
@@ -963,14 +940,6 @@ function tick() {
         const delta = toy === VG ? contact?.speed ? .32 + .036 * contact.speed : -1.7 :
           state.level > 0 && !state.until ? state.level * .018 : -1.7;
         pressure = Math.max(0,Math.min(100,pressure + delta));
-        if (contact && !touch.marker && pressure >= 18) {
-          touch.pin();
-          cue("perfect");
-          lastCue = now;
-        } else if (contact && pressure >= 55 && now-lastCue > 6000) {
-          cue("close");
-          lastCue = now;
-        }
         handlePressure();
       }
     } else if (
@@ -1330,7 +1299,7 @@ if (isGuest || preview) {
     calibration = { Base: 0 };
     cutoff = 75;
     state.arm();
-    status(toy === VG ? "Preview · simulated touch feedback and Civet" : "Preview · move the pad to build simulated arousal.");
+    status(toy === VG ? "Preview · simulated touchpad and Civet" : "Preview · move the pad to build simulated arousal.");
     render(current());
   } else if (shortCode || /^[a-f0-9-]{36}$/i.test(inviteId)) {
     status("Connecting to host…");

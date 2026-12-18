@@ -10,7 +10,7 @@
 #speedHelp{display:block;margin-top:.55rem}
 #paceLabel{font-variant-numeric:tabular-nums;text-align:right}
 .vgHost #touchState{font-variant-numeric:tabular-nums}
-.print,.pin,.touchScale,.bloom{display:none}
+.print,.touchScale,.bloom{display:none}
 #privatePanel{padding:1.12rem 1.3rem;display:grid;gap:.84rem;background:radial-gradient(ellipse at 12% 0%,#401d304d,transparent 65%),var(--card)}
 .private{display:flex;align-items:center;gap:.4rem;color:#d2b4ea;font-size:.83rem}
 .private svg{width:1rem;height:1rem;stroke:currentColor;stroke-width:1.7;fill:none;stroke-linejoin:round}
@@ -24,16 +24,6 @@
 .airButtons button:disabled{opacity:.52}
 #airStatus{font-size:.855rem}
 #airStatus[data-alert=true]{color:#ff9fb0;font-weight:550}
-#reactions{padding-top:.85rem}
-#cueStatus{color:#ffacc7;text-align:right}
-.reactionButtons{margin-top:.65rem;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:.53rem}
-.reactionButtons button{display:grid;justify-items:center;gap:.34rem;padding:.66rem .2rem;font-weight:500}
-.reactionButtons [data-icon]{color:#ff84af;font-size:1.27rem}
-.reactionButtons button:nth-child(2) i{color:#c591ff}
-.reactionButtons button:nth-child(3) i{color:#ffbd90}
-.reactionButtons button[data-cue=pause] i{font-size:1.05rem;color:#ffadba}
-.reactionButtons button[data-cue=perfect][aria-pressed=true]{border-color:#fa799d;color:#ffcede;background:#4b2337}
-.reactionButtons button[data-cue=perfect][aria-pressed=true] svg{fill:#ff7197}
 #hostSignal{width:100%}
 #hostSignal .cluster{font-size:.87rem}
 .vgHost #hostSignal{padding:0 1.35rem .92rem}
@@ -80,7 +70,6 @@
 .touchMode #pad.contact #paceFill::before{content:"";position:absolute;top:0;left:50%;width:10px;height:10px;transform:translate(-50%,-50%);border-radius:50%;background:var(--hue);border:2px solid white;box-shadow:0 0 8px #211227}
 .touchScale::after{content:"";position:absolute;inset:0 -4px;background:repeating-linear-gradient(0deg,transparent 0 calc(10% - 1px),#fff4 calc(10% - 1px) 10%)}
 .touchScale i{display:block;position:absolute;inset:auto 0 0;border-radius:inherit;background:var(--hue);box-shadow:0 0 16px var(--hue)}
-.touchScale b{position:absolute;right:-.4rem;transform:translateY(50%);font-size:1.15rem;color:#ff82ae;text-shadow:0 0 8px #181320}
 .touchMode #myFinger,.vgHost #fingerDot{width:74px;height:74px;display:grid;place-items:center;color:var(--hue);background:#1d122ace;border:1.4px solid currentColor;box-shadow:0 0 0 9px #ffffff08,0 0 32px color-mix(in srgb,currentColor 60%,transparent)}
 .touchMode #myFinger .print,.vgHost #fingerDot .print{display:block;width:54%;height:63%;filter:drop-shadow(0 0 5px currentColor)}
 .touchMode #myFinger::before,.touchMode #myFinger::after,.vgHost #fingerDot::before,.vgHost #fingerDot::after{content:"";position:absolute;inset:0;border:1.5px solid currentColor;border-radius:50%;opacity:.5}
@@ -90,14 +79,9 @@
   @keyframes echoRing{from{transform:scale(1.04);opacity:.85}to{transform:scale(3.3);opacity:0}}
 }
 .touchMode #pad.contact .bloom{display:block;position:absolute;inset:0;background:radial-gradient(ellipse at var(--fx) var(--fy),color-mix(in srgb,var(--hue) 35%,transparent),transparent 48%)}
-.touchMode .pin,.vgHost .pin{position:absolute;display:grid;place-items:center;width:30px;height:30px;color:#ff91ae;background:#361526;border:1px solid #ff89ac99;border-radius:50%;transform:translate(-50%,-50%);font-size:1.15rem;box-shadow:0 0 20px #fa578763;z-index:2}
 #touchFooter{padding:1rem 1.4rem;font-size:.93rem;color:var(--sub);border-top:1px solid var(--line)}
 #paceLabel{color:#f5aed1}
 #trend{font-size:.84rem}
-.cueBanner{position:absolute;inset:5.25rem auto auto 50%;transform:translateX(-50%);width:max-content;max-width:90%;display:flex;align-items:center;gap:.55rem;padding:.65rem 1rem;z-index:3;color:#ffbed3;background:#411c31f5;box-shadow:0 8px 30px #0f06187a;border-radius:50px;border:1px solid #c36588;pointer-events:none;font-weight:550;font-size:.94rem}
-.cueBanner i{color:#ff84ab}
-.cueBanner[data-cue=perfect] svg{fill:currentColor}
-.cueBanner[data-cue=slower]{background:#2b1e40;border-color:#9069ca;color:#dfc7ff}
 .graph{width:100%;height:92px;display:block;margin:.45rem 0}
 .graph path{stroke-width:2;stroke-linecap:round;stroke-linejoin:round;fill:none;vector-effect:non-scaling-stroke}
 .graph .grid{stroke:#fffbff22;stroke-width:1;stroke-dasharray:3 4}
@@ -119,14 +103,12 @@
  .touchMode #pad{height:clamp(248px,39svh,420px)}
  .touchMode .focus>i.print{width:70px;height:70px}.focus .print svg{width:37px;height:44px}
  .touchMode #myFinger,.vgHost #fingerDot{width:60px;height:60px}
- #touchFooter{padding:.86rem 1rem;font-size:.88rem}.cueBanner{inset:4.5rem auto auto 50%;padding:.42rem .85rem;font-size:.85rem}
+ #touchFooter{padding:.86rem 1rem;font-size:.88rem}
  .vgHost .mirrorSurface{height:clamp(120px,19svh,220px)}.vgHost .stats{padding:.56rem 0}
  .vgHost #padMirror figcaption{padding:.62rem 1rem}.vgHost #hostSignal{padding:0 1rem .87rem}
- #privatePanel{padding:1rem;gap:.65rem}.reactionButtons{gap:.4rem}
- .reactionButtons button{font-size:.84rem;min-height:56px;padding:.5rem .1rem}
+ #privatePanel{padding:1rem;gap:.65rem}
  .airButtons button{padding:.56rem .65rem;gap:.48rem;font-size:.9rem;min-height:56px}.airSymbol{width:1.65rem;height:1.65rem}
- .airButtons small,#airStatus,#cueStatus{font-size:.8rem}
- .vgHost #reactions .line h3{font-size:.92rem}
+ .airButtons small,#airStatus{font-size:.8rem}
  .touchMode .graph{height:68px}
 }
 @media(max-width:375px){
@@ -139,6 +121,4 @@
   .vgHost .mirrorSurface{height:clamp(120px,16svh,143px)}
   .vgHost .monitor{gap:.65rem}
   .vgHost #privatePanel{padding-block:.78rem;gap:.5rem}
-  .vgHost #reactions{padding-top:.55rem}
-  .vgHost .reactionButtons{margin-top:.45rem}
 }

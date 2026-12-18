@@ -9,9 +9,9 @@
   <title>Relay · CTMP</title>
   <link rel="stylesheet" href="../app/studio.css?v=play-2">
   <link rel="stylesheet" href="./style.css?v=touch-1">
-  <link rel="stylesheet" href="./touch.css?v=absolute-1">
+  <link rel="stylesheet" href="./touch.css?v=range-1">
   <script defer src="./peerjs.min.js"></script>
-  <script type="module" src="./app.js?v=absolute-1"></script>
+  <script type="module" src="./app.js?v=range-1"></script>
 </head>
 <body>
   <svg class="definitions" width="0" height="0" aria-hidden="true">
@@ -51,7 +51,6 @@
                 <div class="axis" aria-hidden="true"><span>100</span><span>75</span><span>50</span><span>25</span><span>0</span></div>
                 <div class="glow" id="touchLevel"></div>
                 <div class="focus" id="hostFocus"><i data-icon="relay"></i><span id="hostCue">Waiting for a guest</span></div>
-                <span class="pin" id="hostPin" hidden aria-hidden="true">♥</span>
                 <i id="fingerDot" hidden><svg class="print" aria-hidden="true"><use href="#print"/></svg></i>
               </div>
             </figure>
@@ -68,15 +67,6 @@
               <button id="vent" aria-pressed="false"><span class="airSymbol">+</span><span>Let air in<small>Stroke +</small></span></button>
             </div>
             <p id="airStatus" class="meta" role="status">Connect VacuGlide to use the valves.</p>
-            <div id="reactions" class="divider">
-              <div class="line"><h3>Quick feedback</h3><small id="cueStatus" role="status"></small></div>
-              <div class="reactionButtons">
-                <button data-cue="perfect"><i data-icon="heart"></i>Perfect</button>
-                <button data-cue="slower"><i data-icon="silk"></i>Slower</button>
-                <button data-cue="close"><i data-icon="shine"></i>Close</button>
-                <button data-cue="pause"><i data-icon="pause"></i>Pause</button>
-              </div>
-            </div>
           </section>
           <div class="card panel stack meters">
             <div class="line"><h2>Live activity</h2><p class="meta" id="activity">Output stopped</p></div>
@@ -109,7 +99,7 @@
               <div class="line"><label id="limitLabel" for="maxPower">Max toy power</label><strong><output id="maxValue">100%</output></strong></div>
               <input type="range" min="0" max="100" value="100" id="limitRange" aria-label="Adjust power limit">
               <div class="line"><small id="rangeInfo">Share of the toy’s range</small><div class="cluster percent"><input id="maxPower" type="number" inputmode="numeric" min="0" max="100" step="1" required value="100"><span>%</span><button type="submit">Apply</button></div></div>
-              <small id="speedHelp" hidden>Touching the top requests your maximum. Lifting stops the motor. Raising the limit requires a new touch.</small>
+              <small id="speedHelp" hidden>Set any limit from 0% to 100%. Touching the top requests that speed. Raising the limit requires a new touch.</small>
             </form>
             <div>
               <div class="line">
@@ -132,18 +122,15 @@
             <h2 class="cluster"><i data-icon="wave"></i><span id="guestToy">Controller</span></h2>
             <span class="chip"><i class="dot" id="padDot"></i><span id="padStatus">Waiting</span></span>
           </div>
-          <div id="cueBanner" class="cueBanner" role="status" hidden><i data-icon="heart"></i><span id="cueText"></span></div>
           <button id="pad" class="art" disabled aria-label="Power control pad">
             <canvas id="padArt" aria-hidden="true"></canvas>
             <span class="axis" aria-hidden="true"><span>100</span><span>75</span><span>50</span><span>25</span><span>0</span></span>
             <i id="powerFill" class="glow" aria-hidden="true"></i>
             <span class="touchScale" id="paceScale" aria-hidden="true" hidden>
               <span id="paceMax"></span><i id="paceFill"></i><span id="paceMin"></span>
-              <b id="paceMark" hidden>♥</b>
             </span>
             <span class="bloom" aria-hidden="true"></span>
             <span class="focus"><i data-icon="hand"></i><i class="print" aria-hidden="true"><svg><use href="#print"/></svg></i><span id="padTitle">Touch to set power</span><small id="padHint">Idle · 0% power</small></span>
-            <span class="pin" id="guestPin" hidden aria-hidden="true">♥</span>
             <i id="myFinger" hidden><svg class="print" aria-hidden="true"><use href="#print"/></svg></i>
           </button>
           <div id="touchFooter" hidden class="line"><span class="cluster"><i data-icon="hand"></i><span id="touchTip">Lift to stop</span></span><span id="paceLabel">No contact</span></div>
