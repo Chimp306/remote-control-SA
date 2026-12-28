@@ -22,6 +22,9 @@ export class Session {
       mode: "Chase",
       edges: 0,
       seconds: 15,
+      minimum: 10,
+      manual: false,
+      edgeAt: null,
       until: 0,
       latched: false,
       trend: new CivetLead(),
@@ -52,7 +55,33 @@ export class Session {
     this.armed = false;
     this.resetInput();
   }
+  setMinimum(seconds) {
+    if (!Number.isInteger(seconds) || seconds < 1 || seconds > 60) return;
+    this.minimum = seconds;
+    if (this.manual && this.until) {
+      this.until = this.edgeAt + seconds * 1000;
+      this.resetInput(); // invalidate any Resume already in flight
+    }
+  }
+  recovered(value, cutoff, now) {
+    return !!this.until && now >= this.until && value < cutoff &&
+      (this.earlyAt === null || value < this.earlyAt);
+  }
+  resume(message, now, value, cutoff) {
+    if (!this.manual || !this.armed || message.epoch !== this.epoch ||
+        !Number.isFinite(message.stamp) || message.stamp < this.until ||
+        message.stamp > now || now - message.stamp > 1200 ||
+        !this.recovered(value, cutoff, now)) return;
+    this.releaseHold();
+  }
+  releaseHold() {
+    this.until = 0;
+    this.edgeAt = this.earlyAt = null;
+    this.latched = false;
+    this.resetInput();
+  }
   cooldown(seconds) {
+    if (this.manual) return;
     if (!Number.isFinite(seconds)) return;
     const next = bound(Math.round(seconds), 10, 90);
     if (this.until) this.until += (next - this.seconds) * 1000;
@@ -65,17 +94,12 @@ export class Session {
       this.earlyAt = value < cutoff ? value : null;
       this.latched = true;
       this.edges++;
-      this.until = now + 1000 * this.seconds;
+      this.edgeAt = now;
+      this.until = now + 1000 * (this.manual ? this.minimum : this.seconds);
       this.resetInput();
       return true;
     }
-    if (this.until && now >= this.until && value < cutoff &&
-        (this.earlyAt === null || value < this.earlyAt)) {
-      this.until = 0;
-      this.earlyAt = null;
-      this.latched = false;
-      this.resetInput();
-    }
+    if (!this.manual && this.recovered(value, cutoff, now)) this.releaseHold();
     return false;
   }
   command(d, now) {

@@ -11,7 +11,8 @@
   <link rel="stylesheet" href="./style.css?v=touch-1">
   <link rel="stylesheet" href="./touch.css?v=range-1">
   <script defer src="./peerjs.min.js"></script>
-  <script type="module" src="./app.js?v=range-1"></script>
+  <script type="module" src="./app.js?v=resume-1"></script>
+  <link rel="stylesheet" href="./motion.css?v=1">
 </head>
 <body>
   <svg class="definitions" width="0" height="0" aria-hidden="true">
@@ -101,6 +102,11 @@
               <div class="line"><small id="rangeInfo">Share of the toy’s range</small><div class="cluster percent"><input id="maxPower" type="number" inputmode="numeric" min="0" max="100" step="1" required value="100"><span>%</span><button type="submit">Apply</button></div></div>
               <small id="speedHelp" hidden>Set any limit from 0% to 100%. Touching the top requests that speed. Raising the limit requires a new touch.</small>
             </form>
+            <div id="minimumHost" class="minimum" hidden>
+              <div class="line"><label for="delayHost">Minimum cooldown</label><output id="delayHostValue">10s</output></div>
+              <input id="delayHost" type="range" min="1" max="60" step="1" value="10">
+              <small>1–60 seconds from the edge. Your guest can wait longer.</small>
+            </div>
             <div>
               <div class="line">
                 <label for="cutoff">Civet cutoff <small>(kPa)</small></label>
@@ -121,6 +127,14 @@
           <div class="line controller">
             <h2 class="cluster"><i data-icon="wave"></i><span id="guestToy">Controller</span></h2>
             <span class="chip"><i class="dot" id="padDot"></i><span id="padStatus">Waiting</span></span>
+          </div>
+          <div id="stroke" hidden>
+            <div class="readout"><span>Speed target</span><strong><span id="motor">0</span><small>%</small></strong></div>
+            <div class="instrument">
+              <div class="rail"><div id="shuttle"></div></div>
+              <div class="ticks"><i id="powerBand"></i></div>
+              <div class="line"><span>0</span><span id="cap"></span><span>100%</span></div>
+            </div>
           </div>
           <button id="pad" class="art" disabled aria-label="Power control pad">
             <canvas id="padArt" aria-hidden="true"></canvas>
@@ -166,7 +180,8 @@
             </svg>
             <div class="channelKey cluster"><span>A <output id="levelA">0%</output></span><span>B <output id="levelB">0%</output></span></div>
           </figure>
-          <div class="line divider"><span>Edge cooldown</span><div class="step"><button id="minus" aria-label="Shorten cooldown">−</button><output id="seconds">15s</output><button id="plus" aria-label="Extend cooldown">+</button></div></div>
+          <div id="guestMinimum" class="line divider" hidden>Host minimum <strong id="minimumText"></strong></div>
+          <div id="guestDelay" class="line divider"><span>Edge cooldown</span><div class="step"><button id="minus" aria-label="Shorten cooldown">−</button><output id="seconds">15s</output><button id="plus" aria-label="Extend cooldown">+</button></div></div>
           <p id="message" class="meta" aria-live="polite">Waiting for the host to enable control.</p>
           <button id="guestRecap" class="plain" hidden>View session summary</button>
           <button id="previewEdge" hidden><i data-icon="shine"></i>Preview next edge</button>
@@ -214,6 +229,22 @@
       <small id="testNote">Toy test uses your connected devices. For simulated devices, use Guest preview.</small>
     </div>
   </dialog>
+  <dialog id="recovery" aria-labelledby="edgeNumber">
+    <div class="recoveryBody">
+      <h2 id="edgeNumber"></h2>
+      <div class="dial" id="dial"><div><small>Cooldown</small><strong id="remaining"></strong></div></div>
+      <p id="floorText"></p>
+      <div class="line"><span>Civet response</span><b id="responseValue"></b></div>
+      <svg class="scope" viewBox="0 0 320 76" preserveAspectRatio="none" aria-hidden="true">
+        <defs><linearGradient id="wash" x2="0" y2="1"><stop stop-color="#ff93bf" stop-opacity=".4"/><stop offset="1" stop-color="#ff93bf" stop-opacity="0"/></linearGradient></defs>
+        <path d="M0 6H320M0 38H320M0 70H320" stroke="#ffffff18"/>
+        <path id="area" fill="url(#wash)"/><path id="signal" stroke="#ff98c8" stroke-width="2.4" fill="none"/><circle id="tip" cx="316" r="3.6" fill="#fff"/>
+      </svg>
+      <p id="readyNote" role="status"></p>
+      <button class="primary" id="resumeControl" disabled>Resume control</button>
+      <button class="plain" id="endRecovery">Stop session</button>
+    </div>
+  </dialog>
   <dialog id="reward" aria-labelledby="rewardCount">
     <div class="rewardArt"><i data-icon="shine"></i><strong id="rewardCount"></strong><small>Time to cool down</small></div>
     <div class="panel stack">
@@ -226,6 +257,11 @@
         <div class="cluster"><button data-rest="15">15s</button><button data-rest="30">30s</button><button data-rest="60">60s</button></div>
         <p class="meta">Touch again once the timer ends and the signal settles.</p>
       </div>
+<div id="minimumEdge" class="minimum" hidden>
+          <div class="line"><label for="delayEdge">Minimum cooldown</label><output id="delayEdgeValue">10s</output></div>
+          <input id="delayEdge" type="range" min="1" max="60" step="1" value="10">
+          <small>1–60 seconds from the edge. Your guest can wait longer.</small>
+        </div>
       <div id="stopRating" class="divider" hidden>
         <h3 id="ratingLabel">How was that stop?</h3>
         <div class="presetButtons" role="group" aria-labelledby="ratingLabel">

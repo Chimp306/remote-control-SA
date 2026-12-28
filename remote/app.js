@@ -4,7 +4,7 @@ import { playOptions } from "../app/play-options.js";
 import { VG, DEFAULT, LIMIT, LEASE, TRACK_INSET, TouchSession, padLevel, speedFor, maxSpeed, motorTarget } from "./touch.js?v=range-1";
 import { History, renderPad, guestDisplay, mirror, edgeDetails } from "./touch-view.js?v=range-1";
 import { ValveHold, valveWriter } from "./valves.js?v=1";
-import { Session, toys, modes } from "./session.js?v=presets-1";
+import { Session, toys, modes } from "./session.js?v=resume-1";
 import { hostPresets } from "./stop-presets.js?v=presets-1";
 import { DeviceManager } from "../solo2/devices.js?v=direct-1";
 import { ZeroCheck, relativeKpa, sensorKpa } from "./civet-zero.js?v=1";
@@ -69,6 +69,34 @@ for (const pattern of modes) $("mode").add(new Option(pattern, pattern));
 $("mode").value = "Chase";
 const state = new Session(),
   keys = ["Zero", "Base", "Half", "Full"];
+const recovery = $("recovery");
+recovery.oncancel = e => e.preventDefault();
+$("endRecovery").hidden = preview;
+$("endRecovery").onclick = stopGuest;
+$("resumeControl").onclick = () => {
+  if (!snapshot?.ready || !snapshot.held || !snapshot.armed) return;
+  action({type:"resume", epoch:snapshot.epoch, stamp:snapshot.stamp});
+};
+function setDelay(seconds) {
+  state.setMinimum(seconds);
+  for (const id of ["delayHost","delayEdge"]) {
+    $(id).value = state.minimum;
+    $(id+"Value").value = state.minimum + "s";
+    $(id).setAttribute("aria-valuetext",state.minimum + " seconds");
+  }
+}
+if (!visitor) {
+  const storageKey = "relay.vg.minimum";
+  if (!receiverDemo) {
+    try { setDelay(Number(localStorage.getItem(storageKey))); } catch {}
+  }
+  for (const id of ["delayHost","delayEdge"]) $(id).oninput = e => {
+    setDelay(e.target.valueAsNumber);
+    if (!receiverDemo) {
+      try { localStorage.setItem(storageKey,String(state.minimum)); } catch {}
+    }
+  };
+}
 const options = visitor ? null : playOptions($("play-options"), receiverDemo, () => {
   if (!hostTouch()) state.trend.reset();
   if (state.armed && owner === "remote" && !receiverDemo)
@@ -214,6 +242,25 @@ function resetTouch() {
   demoGesture = -1;
 }
 
+// Illustrative tempo only. The device supplies no position or RPM telemetry.
+const reducedMotion = matchMedia("(prefers-reduced-motion: reduce)");
+let travel;
+function showSpeed(speed, cap) {
+  put("motor",String(speed));
+  put("cap",Number.isFinite(cap) ? "Limit " + cap + "%" : "Waiting");
+  $("powerBand").style.width = speed + "%";
+  if (!speed || reducedMotion.matches) {
+    travel?.cancel();
+    travel = null;
+    return;
+  }
+  travel ??= $("shuttle").animate(
+    [{transform:"translateX(0)"},{transform:"translateX(300%)"}],
+    {duration:1000,iterations:Infinity,direction:"alternate",easing:"ease-in-out"}
+  );
+  const rate = .48 + speed * .046;
+  if (travel.playbackRate !== rate) travel.updatePlaybackRate(rate);
+}
 function paintPad(sample) {
   const touching = pointer !== null || keyDown;
   $("pad").classList.toggle("contact", touching);
@@ -235,6 +282,9 @@ function paintPad(sample) {
     $("myFinger").style.top = (1 - pos) * 100 + "%";
   }
   renderPad(sample,active,touchX,pos);
+  if (sample?.minimum) put("paceLabel","Host minimum · " + sample.minimum + "s");
+  $("stroke").hidden = sample?.toy !== VG;
+  if (sample?.toy === VG) showSpeed(active ? speedFor(padLevel(pos),limit) : 0, sample.powerLimit);
   padArt(active ? sample?.toy === VG ? .18+.82*padLevel(pos) : setting / 100 : 0, active ? 1 - pos : .5);
 }
 function clearTouch() {
@@ -264,6 +314,7 @@ function zero(force = false) {
 }
 function halt(reason) {
   zero(true);
+  recovery.close();
   if ($("reward").open) $("reward").close();
   if (hostTouch()) {
     closeValve();
@@ -365,6 +416,7 @@ $("setup").onclick = $("devices").onclick = () => {
 $("done").onclick = $("closeSetup").onclick = () => setup.close();
 function updateSetup() {
   privatePanel.hidden = !hostTouch();
+  $("minimumHost").hidden = !hostTouch();
   $("stopPresets").hidden = !hostTouch() || !!briefTestUntil;
   options?.setSensed(!hostTouch());
   $("connectToy").disabled = switchingToy || zeroCheck.active;
@@ -454,6 +506,8 @@ function arm(source) {
   if (source === "remote" && !receiverDemo && !conn?.open) return status("Waiting for a guest.");
   setup.close();
   owner = source;
+  state.manual = toy === VG && source === "remote";
+  if (state.manual && state.until) state.setMinimum(state.minimum);
   state.arm();
   lastReply = clock();
   lastTick = clock();
@@ -496,6 +550,10 @@ function current() {
     armed: state.armed,
     mode: state.mode,
     seconds: state.seconds,
+    ...(state.manual && {
+      minimum: state.minimum,
+      ready: state.recovered(pressure,cutoff,now) && (preview || sensorFresh()),
+    }),
     edges: state.edges,
     played: Math.floor(state.elapsed(clock()) / 1000),
     rest: state.until
@@ -577,7 +635,34 @@ for (const id of ["hostRecap","guestRecap"]) $(id).onclick = () => {
   $("recap").showModal();
 };
 $("recapDone").onclick = $("closeRecap").onclick = () => $("recap").close();
+function showRecovery(s) {
+  put("edgeNumber","Edge " + s.edges);
+  put("remaining",s.rest + "s");
+  $("dial").style.setProperty("--left",100 * s.rest / s.minimum + "%");
+  put("floorText","Host minimum · " + s.minimum + "s");
+  put("responseValue",Math.round(s.bar * 100) + "%");
+  const y = bar => (70 - 64 * bar).toFixed(1);
+  const points = responseHistory.recent.filter(p => s.stamp-p.t <= 8000);
+  const line = points.map((p,i) => (i ? "L" : "M") +
+    (316-(s.stamp-p.t)*.039).toFixed(1)+" "+y(p.bar)).join(" ");
+  $("signal").setAttribute("d",line);
+  $("area").setAttribute("d",line+" L316 76 L"+(316-(s.stamp-points[0].t)*.039)+" 76 Z");
+  $("tip").setAttribute("cy",y(s.bar));
+  put("readyNote",s.rest ? "Waiting for the host minimum" :
+    s.ready ? "Resume when you’re ready" : "Waiting for Civet to settle");
+  $("resumeControl").disabled = !s.ready;
+  if (!recovery.open) recovery.showModal();
+}
 function updateReward(s) {
+  if (visitor && s.minimum && s.armed && s.held) {
+    reward.close();
+    return showRecovery(s);
+  }
+  if (recovery.open) {
+    recovery.close();
+    if (s.armed && !s.held) $("stroke").parentElement.scrollIntoView({block:"nearest"});
+  }
+  $("minimumEdge").hidden = !s.minimum || visitor;
   const {edges,rest,played,armed} = s;
   const newEdge = edges !== lastReward;
   lastReward = edges;
@@ -633,10 +718,13 @@ function render(s) {
   $("edges").textContent = s.edges + (s.edges === 1 ? " edge" : " edges");
   $("bar").style.width = s.bar * 100 + "%";
   $("modeField").hidden = s.toy !== "opossum";
+  $("guestDelay").hidden = !!s.minimum;
+  $("guestMinimum").hidden = !s.minimum;
+  if (s.minimum) put("minimumText",s.minimum+"s");
   $("minus").disabled = !s.armed || s.seconds <= 10;
   $("plus").disabled = !s.armed || s.seconds >= 90;
   $("seconds").textContent = s.seconds + "s";
-  put("message", s.held
+  put("message", s.minimum ? "You decide when to resume after each cooldown." : s.held
     ? (s.rest ? "Cooldown · " + s.rest + "s" : "Waiting for the bar to settle")
     : (s.armed ? "Change how long the next cooldown lasts." : "Waiting for the host to enable control."));
   $("powerForm").querySelector("button").disabled = $("pad").disabled = $("setPower").disabled =
@@ -665,6 +753,10 @@ function receive(d, source) {
   expireTouch(clock());
   if (d.type === "stop" && (toy === VG || d.epoch === state.epoch)) {
     halt("Stopped by guest. Enable control again when ready.");
+    return;
+  }
+  if (state.manual && d.type === "resume") {
+    if (preview || sensorFresh()) state.resume(d,clock(),pressure,cutoff);
     return;
   }
   if (toy === VG && d.type === "rest" && d.epoch === state.epoch && state.until &&
@@ -872,6 +964,8 @@ function simulateGuest(now) {
     dev.setFakePressure(zeroCheck.active ? 0 : dev.fakePressure);
     return;
   }
+  if (state.manual && state.until && now >= state.until + 2000)
+    receive({type:"resume",epoch:state.epoch,stamp:now},"remote");
   const time = state.elapsed(now) / 1000;
   const gesture = time % 8;
   const strength = gesture < 2 ? 30 + 25 * gesture :
@@ -974,7 +1068,7 @@ function tick() {
   }
 }
 function renderHost(s, now) {
-  updateReward(s);
+  if (!preview) updateReward(s);
   $("hostTease").value = Math.min(1, s.edges / 100);
   if (hostTouch()) {
     if (owner === "remote" && state.armed) {
@@ -993,7 +1087,7 @@ function renderHost(s, now) {
   const guestHere = receiverDemo || !!conn?.open;
   $("statusDot").classList.toggle("on",s.armed);
   $("hostFocus").hidden = contact;
-  put("hostCue",s.held ? s.rest ? "Cooldown · " + s.rest + "s" : "Waiting to settle" :
+  put("hostCue",s.ready ? "Waiting for guest to resume" : s.held ? s.rest ? "Cooldown · " + s.rest + "s" : "Waiting to settle" :
     s.armed ? owner === "self" ? "Testing locally" : "Ready for touch" :
     guestHere ? "Guest connected" : "Waiting for a guest");
   $("touchLevel").style.height = contact && toy !== VG ? contactY * 100 + "%" : "0%";
@@ -1009,7 +1103,7 @@ function renderHost(s, now) {
   $("hostBar").style.width = (hasSignal ? s.bar : 0) * 100 + "%";
   $("activity").textContent =
     (owner === "self" ? "Local test · " : "") +
-    (s.held
+    (s.ready ? "Waiting for guest to resume" : s.held
       ? (state.earlyAt !== null ? "Early stop · " : "") + "Cooldown " + s.rest + "s"
       : s.armed
         ? toy === "opossum"
@@ -1298,6 +1392,7 @@ if (isGuest || preview) {
   if (preview) {
     calibration = { Base: 0 };
     cutoff = 75;
+    state.manual = toy === VG;
     state.arm();
     status(toy === VG ? "Preview · simulated touchpad and Civet" : "Preview · move the pad to build simulated arousal.");
     render(current());

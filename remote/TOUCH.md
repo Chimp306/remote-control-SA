@@ -42,7 +42,7 @@ After an early stop, the timer must finish and pressure must fall below both the
 
 The pad uses a fixed scale. Touching the top immediately requests the host limit, even on first contact. Start at the bottom for the slowest speed. A touch at the same height always requests the same speed for a given limit. At the default limit the bottom requests 5%, the middle 23% (rounded to a whole percentage) and the top 40%. **Lift to stop.** Both screens show the target and the limit.
 
-A 450 ms contact timeout, lost connection, hiding the guest pad or the Civet cutoff cancels contact. Neither a heartbeat nor a delayed move can start the motor. After an edge the guest can select a 15, 30 or 60 second cooldown. Wait for a reading below cutoff and touch again. The separate five-second local test without Civet stays limited to 1%.
+A 450 ms contact timeout, lost connection, hiding the guest pad or the Civet cutoff cancels contact. Neither a heartbeat nor a delayed move can start the motor. The host sets a minimum cooldown from 1 to 60 seconds (default 10, remembered in this browser). Changes during a pause apply from the original edge. The guest sees the minimum, countdown and live Civet response. Once time and pressure checks pass, the guest can wait indefinitely, then tap **Resume control** and touch again. The animated shuttle illustrates requested speed, not measured motion. The separate five-second local test without Civet stays limited to 1%.
 
 The 30-second graph compares relative pace with the calibrated Civet signal. The end summary counts contact time, excluding gaps and cooldowns from build durations. The reported speed is a requested setting. Arousal is a pressure proxy. Session history stays in page memory.
 
