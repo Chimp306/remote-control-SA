@@ -11,7 +11,7 @@
   <link rel="stylesheet" href="./style.css?v=tempo-1">
   <link rel="stylesheet" href="./touch.css?v=steady-1">
   <script defer src="../remote/peerjs.min.js"></script>
-  <script type="module" src="./app.js?v=tempo-1"></script>
+  <script type="module" src="./app.js?v=links-1"></script>
   <link rel="stylesheet" href="./motion.css?v=tempo-1">
   <link rel="stylesheet" href="./host.css">
   <link rel="stylesheet" href="./deck.css?v=tempo-1">
@@ -94,7 +94,7 @@
           <p class="meta" id="inviteHint">Share a link. You decide when your guest can take control.</p>
           <button id="invite"><i data-icon="link"></i>Create guest link</button>
           <div id="sharing" class="stack" hidden>
-            <input aria-label="Guest link" id="url" readonly>
+            <input aria-label="Guest link" id="url" readonly spellcheck="false" autocapitalize="none">
             <div class="pair"><button id="copy"><i data-icon="copy"></i>Copy link</button><button id="revoke">End invite</button></div>
           </div>
           <p id="network" class="meta" role="status">No open invite</p>

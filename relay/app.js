@@ -16,7 +16,8 @@ import { ZeroCheck, relativeKpa, sensorKpa } from "./civet-zero.js?v=1";
 const $ = (id) => document.getElementById(id),
   clock = () => performance.now();
 const inviteCode = location.hash.slice(1);
-const inviteId = "ctmp-studio-" + inviteCode;
+const shortInvite = /^[a-z]{4}$/i.test(inviteCode);
+const inviteId = "ctmp-studio-" + (shortInvite ? inviteCode.toUpperCase() : inviteCode.toLowerCase());
 const isGuest = Boolean(inviteCode);
 const demo = new URLSearchParams(location.search).get("preview"),
   preview = Object.hasOwn(toys, demo) && !isGuest;
@@ -983,9 +984,15 @@ function wire(c, host) {
   c.on("error", lost);
   c.on("close", lost);
 }
+function randomInviteCode() {
+  // Skip I, L and O for readability. This also excludes the /relay/ path.
+  const letters = "ABCDEFGHJKMNPQRSTUVWXYZ";
+  return Array.from(crypto.getRandomValues(new Uint32Array(4)),
+    n => letters[n % letters.length]).join("");
+}
 function startPeer(host, attempt = 0) {
   try {
-    const code = host ? crypto.randomUUID() : null,
+    const code = host ? randomInviteCode() : null,
       id = host ? "ctmp-studio-" + code : crypto.randomUUID(),
       p = new Peer(id, { secure: true });
     peer = p;
@@ -997,7 +1004,7 @@ function startPeer(host, attempt = 0) {
       clearTimeout(timer);
       if (peer !== p) return;
       if (host) {
-        $("url").value = new URL("./",location.href).href + "#" + code;
+        $("url").value = location.host + "/r" + code.toLowerCase();
         $("sharing").hidden = false;
         $("invite").hidden = true;
         net("Invite ready · waiting for guest");
@@ -1311,7 +1318,7 @@ $("invite").onclick = () => {
 $("revoke").onclick = () => closeRoom("Invite ended.");
 $("copy").onclick = async () => {
   try {
-    await navigator.clipboard.writeText($("url").value);
+    await navigator.clipboard.writeText(location.protocol + "//" + $("url").value);
     net("Link copied.");
   } catch {
     $("url").select();
@@ -1498,7 +1505,7 @@ if (isGuest || preview) {
     state.arm();
     status(toy === VG ? "Preview · simulated touchpad and Civet" : "Preview · move the pad to build simulated arousal.");
     render(current());
-  } else if (/^[a-f0-9]{8}(-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(inviteCode)) {
+  } else if (shortInvite || /^[a-f0-9]{8}(-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(inviteCode)) {
     status("Connecting to host…");
     startPeer(false);
   } else status("This invite is invalid. Ask for a fresh link.");

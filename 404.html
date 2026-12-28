@@ -4,9 +4,14 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <meta name="robots" content="noindex,nofollow">
+  <meta name="referrer" content="no-referrer">
   <script>
+    // Keep the original four-letter links separate from Relay's r + four.
+    const relay = /^\/r([a-z]{4})\/?$/i.exec(location.pathname);
     const invite = /^\/([a-z]{4})\/?$/i.exec(location.pathname);
-    if (invite && invite[1].toUpperCase() !== "SOLO") {
+    if (relay && relay[1].toUpperCase() !== "ELAY") {
+      location.replace("/relay/#" + relay[1].toUpperCase());
+    } else if (invite && invite[1].toUpperCase() !== "SOLO") {
       location.replace("/remote/#" + invite[1].toUpperCase());
     }
   </script>
