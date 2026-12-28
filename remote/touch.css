@@ -72,12 +72,7 @@
 .touchScale i{display:block;position:absolute;inset:auto 0 0;border-radius:inherit;background:var(--hue);box-shadow:0 0 16px var(--hue)}
 .touchMode #myFinger,.vgHost #fingerDot{width:74px;height:74px;display:grid;place-items:center;color:var(--hue);background:#1d122ace;border:1.4px solid currentColor;box-shadow:0 0 0 9px #ffffff08,0 0 32px color-mix(in srgb,currentColor 60%,transparent)}
 .touchMode #myFinger .print,.vgHost #fingerDot .print{display:block;width:54%;height:63%;filter:drop-shadow(0 0 5px currentColor)}
-.touchMode #myFinger::before,.touchMode #myFinger::after,.vgHost #fingerDot::before,.vgHost #fingerDot::after{content:"";position:absolute;inset:0;border:1.5px solid currentColor;border-radius:50%;opacity:.5}
-@media(prefers-reduced-motion:no-preference){
-  .touchMode #myFinger::before,.touchMode #myFinger::after,.vgHost #fingerDot::before,.vgHost #fingerDot::after{animation:echoRing var(--beat,2s) ease-out infinite}
-  .touchMode #myFinger::after,.vgHost #fingerDot::after{animation-delay:calc(-.5 * var(--beat,2s))}
-  @keyframes echoRing{from{transform:scale(1.04);opacity:.85}to{transform:scale(3.3);opacity:0}}
-}
+.touchMode #pad,.vgHost .mirrorSurface{--hue:#bf92ff}
 .touchMode #pad.contact .bloom{display:block;position:absolute;inset:0;background:radial-gradient(ellipse at var(--fx) var(--fy),color-mix(in srgb,var(--hue) 35%,transparent),transparent 48%)}
 #touchFooter{padding:1rem 1.4rem;font-size:.93rem;color:var(--sub);border-top:1px solid var(--line)}
 #paceLabel{color:#f5aed1}

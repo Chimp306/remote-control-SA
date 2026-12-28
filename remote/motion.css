@@ -13,8 +13,7 @@
 .instrument{position:relative;width:100%;max-width:178px;min-height:0}
 .instrument>svg{position:absolute;inset:0;display:block;width:100%;height:100%;overflow:visible}
 #shuttle{transform-origin:0 0}
-.sleeveLamp{opacity:.48}
-.moving .sleeveLamp{opacity:1;filter:drop-shadow(0 0 4px #7fffe5)}
+.sleeveLamp{filter:drop-shadow(0 0 3px #7fffe599)}
 .touchMode #pad .focus{width:75%;margin-right:6%}
 .touchMode #pad .touchScale{right:.85rem}
 #recovery{width:min(92vw,398px);background:radial-gradient(ellipse at 50% 20%,#3f2545,transparent 55%),#17121f;text-align:center;font-variant-numeric:tabular-nums}
@@ -48,9 +47,7 @@
 #restHeart{position:absolute;inset:0;opacity:0;color:#ffc3d5;filter:drop-shadow(0 0 5px #ff6299)}
 .heart i:last-child svg{fill:currentColor}
 #pulseRow{display:flex;align-items:center;gap:.8rem;min-height:34px;font-size:.84rem;color:#e7cfdf}
-#guestSignal #pulseRow{margin-top:.42rem}
-#guestSignal #pulseRow>span,#guestSignal #pulseRow>svg{display:none}
-#guestSignal #vibration{width:100%;justify-content:space-between;color:var(--sub)}
+#guestSignal #vibration{margin-top:.42rem;width:100%;justify-content:space-between;color:var(--sub)}
 #pulseRow>span{flex:none}
 #pulseRow>svg{flex:1;width:100%;height:28px}
 #beats{filter:drop-shadow(0 0 2px #ff6c9966)}
@@ -62,14 +59,14 @@
 #dial{position:relative}
 #dialHalo{position:absolute;pointer-events:none;inset:-2px;border-radius:50%;opacity:0;box-shadow:0 0 25px 6px #ff4c8980,inset 0 0 17px 4px #fa78af80;border:2px solid #ffceea}
 #edgeNumber{outline:0}
-#restPulses{margin-top:-.42rem}
+#recovery #pulseRow{margin-top:-.42rem}
 #recovery .scope{border-radius:5px}
 #recovery #signal{stroke-linecap:round;stroke-linejoin:round;filter:drop-shadow(0 1px 4px #ff729a59)}
 #recovery #tip{filter:drop-shadow(0 0 4px #ff729a)}
 @media(max-width:780px){
-  .touchMode .signalTop:has(#pulseRow:not([hidden])){padding-bottom:.4rem}
+  .touchMode .signalTop:has(#vibration:not([hidden])){padding-bottom:.4rem}
   .touchMode .signalTop .cluster{gap:.4rem}
-  .touchMode .signalTop #pulseRow{margin-top:.1rem}
+  .touchMode .signalTop #vibration{margin-top:.1rem}
   .touchMode #pad{height:clamp(275px,42svh,458px)}
 }
 @media(max-height:780px){
@@ -82,8 +79,6 @@
   #recovery .recoveryBody{gap:.4rem;padding:.75rem 1rem}
   #recovery .scope{height:8svh}
 }
-/* No pulse effects on the active touchpad. */
-.visitor .touchMode #myFinger::before,.visitor .touchMode #myFinger::after{animation:none;display:none}
 @media(min-width:781px){
   .touchMode #pad .focus{width:82%}
   .touchMode #padTitle{font-size:clamp(1.46rem,2.3vw,2rem)}

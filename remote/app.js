@@ -1,10 +1,10 @@
 import { PulseDetector, previewRecovery } from "./pulses.js?v=edge-pulses-1";
-import { guestPulses } from "./pulse-view.js?v=edge-pulses-1";
+import { guestPulses } from "./pulse-view.js?v=steady-1";
 import { decorate, silk } from "../app/studio.js?v=14a";
 import { deviceFetch, sessionClock } from "../app/session-clock.js";
 import { playOptions } from "../app/play-options.js";
 import { VG, DEFAULT, LIMIT, LEASE, TRACK_INSET, TouchSession, padLevel, speedFor, maxSpeed, motorTarget } from "./touch.js?v=range-1";
-import { History, renderPad, guestDisplay, mirror, edgeDetails } from "./touch-view.js?v=range-1";
+import { History, renderPad, guestDisplay, mirror, edgeDetails } from "./touch-view.js?v=steady-1";
 import { ValveHold, valveWriter } from "./valves.js?v=1";
 import { Session, toys, modes } from "./session.js?v=resume-1";
 import { hostPresets } from "./stop-presets.js?v=presets-1";
@@ -254,7 +254,6 @@ let travel;
 function showSpeed(speed, cap) {
   put("motor",String(speed));
   put("cap",Number.isFinite(cap) ? "Limit " + cap + "%" : "Waiting");
-  $("stroke").classList.toggle("moving",speed > 0);
   if (reducedMotion.matches || !Number.isFinite(cap)) {
     travel?.cancel();
     travel = null;
@@ -297,7 +296,9 @@ function paintPad(sample) {
   if (sample?.minimum) put("paceLabel","Host minimum · " + sample.minimum + "s");
   $("stroke").hidden = sample?.toy !== VG;
   if (sample?.toy === VG) showSpeed(active ? speedFor(padLevel(pos),limit) : 0, sample.powerLimit);
-  padArt(active ? sample?.toy === VG ? .18+.82*padLevel(pos) : setting / 100 : 0, active ? 1 - pos : .5);
+  // No time-driven canvas effects in VacuGlide. Only the sleeve cycles.
+  if (sample?.toy === VG) padArt(0,.5);
+  else padArt(active ? setting/100 : 0,active ? 1-pos : .5);
 }
 function clearTouch() {
   level = 0;
@@ -466,7 +467,7 @@ function updateSetup() {
     dev.status(toy) +
     "   /   Civet · " +
     dev.status("civet");
-  $("preview").href = "?preview=" + toy;
+  $("preview").href = "?preview=" + toy + "&v=steady-1";
   $("tokenField").hidden = receiverDemo || toy !== "vacuglide";
   renderCalibration();
   $("arm").disabled = !(receiverDemo || conn?.open) || state.armed || zeroCheck.active;
@@ -1120,7 +1121,7 @@ function renderHost(s, now) {
     (toy === VG ? !!touch.contact : state.touching && now - state.lastInput <= 650);
   const contactX = toy === VG ? touch.contact?.x : state.touchX;
   const contactY = toy === VG ? touch.contact?.y : state.position;
-  mirror(s, contact && touch.contact);
+  mirror(s);
   $("fingerDot").hidden = !contact;
   const hasSignal = now - sensorTime <= 1500 && dev.connected("civet");
   const guestHere = receiverDemo || !!conn?.open;
@@ -1130,7 +1131,10 @@ function renderHost(s, now) {
     s.armed ? owner === "self" ? "Testing locally" : "Ready for touch" :
     guestHere ? "Guest connected" : "Waiting for a guest");
   $("touchLevel").style.height = contact && toy !== VG ? contactY * 100 + "%" : "0%";
-  if (!visitor) mirrorArt(contact ? s.a/100+.12 : 0, contact ? 1-contactY : .5);
+  if (!visitor) {
+    if (toy === VG) mirrorArt(0,.5);
+    else mirrorArt(contact ? s.a/100+.12 : 0,contact ? 1-contactY : .5);
+  }
   put("time",timeText(s.played));
   put("kpa",hasSignal ? displayKpa(pressure) + " kPa" : "—");
   $("touchState").textContent = toy === VG ? "Target · " + s.a + "% / " + s.powerLimit + "%" :

@@ -9,10 +9,10 @@
   <title>Relay · CTMP</title>
   <link rel="stylesheet" href="../app/studio.css?v=play-2">
   <link rel="stylesheet" href="./style.css?v=touch-1">
-  <link rel="stylesheet" href="./touch.css?v=range-1">
+  <link rel="stylesheet" href="./touch.css?v=steady-1">
   <script defer src="./peerjs.min.js"></script>
-  <script type="module" src="./app.js?v=edge-pulses-1"></script>
-  <link rel="stylesheet" href="./motion.css?v=edge-pulses-1">
+  <script type="module" src="./app.js?v=steady-1"></script>
+  <link rel="stylesheet" href="./motion.css?v=steady-1">
 </head>
 <body>
   <svg class="definitions" width="0" height="0" aria-hidden="true">
@@ -199,7 +199,7 @@
                   </g>
                   <rect x="54" y="263" width="52" height="54" rx="16" fill="#111821" stroke="#657985" stroke-width="1.8"/>
                   <rect x="58" y="267" width="44" height="46" rx="13" fill="#0a1520" stroke="#03080a" stroke-width="2"/>
-                  <path class="sleeveLamp" d="M66 290h5l4-7 5 14 5-16 4 9h5" stroke="url(#aqua)" stroke-width="3.4" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+                  <path class="sleeveLamp" d="M69 290h22" stroke="#8ef5db" stroke-width="3.4" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
                   <path d="M20 313 V326 C20 351 140 351 140 326 V313 C131 336 29 336 20 313Z" fill="url(#alloy)"/>
                   <use href="#band" y="90" stroke="#13232c" stroke-width="6" fill="none"/>
                   <use href="#band" y="90" stroke="url(#aqua)" stroke-width="2.8" fill="none"/>
@@ -244,16 +244,9 @@
               </span>
             </div>
             <div class="meter"><i id="bar"></i></div>
-            <div id="pulseRow" hidden>
-              <span>Live pulses</span>
-              <svg viewBox="0 0 160 28" preserveAspectRatio="none" aria-hidden="true">
-                <path d="M1 14H159" stroke="#ba9bb980" stroke-width="2" stroke-linecap="round" stroke-dasharray=".1 5"/>
-                <path id="beats" stroke="#ff93bb" stroke-width="3" stroke-linecap="round"/>
-              </svg>
-              <button id="vibration" type="button" role="switch" aria-checked="false" title="Vibrate this phone with pressure pulses during edge cooldown" hidden>
-                <span id="vibrationLabel">Vibrate</span><i aria-hidden="true"></i>
-              </button>
-            </div>
+            <button id="vibration" type="button" role="switch" aria-checked="false" title="Vibrate this phone with pressure pulses during edge cooldown" hidden>
+              <span id="vibrationLabel">Vibrate</span><i aria-hidden="true"></i>
+            </button>
           </div>
           <div><div class="line"><label for="guestTease">Tease meter</label><strong id="edges">0 edges</strong></div><progress class="tease" id="guestTease" max="1" value="0"></progress></div>
           <figure id="responsePlot" class="divider" hidden>
@@ -331,7 +324,13 @@
         <path d="M0 6H320M0 38H320M0 70H320" stroke="#ffffff18"/>
         <path id="area" fill="url(#wash)"/><path id="signal" stroke="#ff98c8" stroke-width="2.4" fill="none"/><circle id="tip" cx="316" r="3.6" fill="#fff"/>
       </svg>
-      <div id="restPulses"></div>
+      <div id="pulseRow" hidden>
+        <span>Live pulses</span>
+        <svg viewBox="0 0 160 28" preserveAspectRatio="none" aria-hidden="true">
+          <path d="M1 14H159" stroke="#ba9bb980" stroke-width="2" stroke-linecap="round" stroke-dasharray=".1 5"/>
+          <path id="beats" stroke="#ff93bb" stroke-width="3" stroke-linecap="round"/>
+        </svg>
+      </div>
       <p id="readyNote" role="status"></p>
       <button class="primary" id="resumeControl" disabled>Resume control</button>
       <button class="plain" id="endRecovery">Stop session</button>

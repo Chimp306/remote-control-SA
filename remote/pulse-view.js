@@ -9,7 +9,7 @@ export function guestPulses() {
   let enabled = false;
   const supported = typeof navigator.vibrate === "function" &&
     (navigator.maxTouchPoints > 0 || matchMedia("(pointer: coarse)").matches);
-  toggle.hidden = !supported;
+  toggle.hidden = true;
 
   function vibrate(ms) {
     // Do not let an unavailable phone API interrupt the control path.
@@ -39,24 +39,31 @@ export function guestPulses() {
     choose(false);
     clearEdge();
     row.hidden = true;
-    $("guestSignal").append(row);
+    toggle.hidden = true;
+    $("guestSignal").append(toggle);
   }
   function render(s) {
     if (!s.armed || !s.minimum) {
-      if (!row.hidden) reset();
+      if (!row.hidden || !toggle.hidden) reset();
       return;
     }
-    const parent = s.held ? $("restPulses") : $("guestSignal");
-    if (row.parentElement !== parent) {
-      if (!s.held) clearEdge();
-      parent.append(row);
-    }
-    row.hidden = !s.held && !supported;
+    // The trace lives exclusively in the recovery dialog. A guest can opt
+    // in beforehand, but no playback runs until a confirmed edge is on screen.
+    const cooling = s.held === true && s.edges > 0 && Number.isFinite(s.edgeAt) &&
+      s.edgeAt <= s.stamp && $("recovery").open;
+    const parent = cooling ? row : $("guestSignal");
+    if (toggle.parentElement !== parent) parent.append(toggle);
+    toggle.hidden = !supported;
     if (!toggle.disabled) {
-      const label = s.held ? "Vibrate" : "Vibrate during cooldown";
+      const label = cooling ? "Vibrate" : "Vibrate during cooldown";
       if ($("vibrationLabel").textContent !== label) $("vibrationLabel").textContent = label;
     }
-    if (!s.held) return;
+    if (!cooling) {
+      if (!row.hidden) clearEdge();
+      row.hidden = true;
+      return;
+    }
+    row.hidden = false;
     const size = track.read(s,performance.now(),!document.hidden);
     const marks = track.events.map(({at,size}) => {
       const x = 156 - (s.stamp-at)*.025;

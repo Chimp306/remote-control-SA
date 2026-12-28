@@ -10,16 +10,10 @@ const stamp = ms => {
 const clamp = x => Math.min(1, Math.max(0,x || 0));
 const path = (rows, readX, readY) => rows.map((point,i) => (i ? "L" : "M") +
   readX(point,i).toFixed(1) + " " + (72-68*clamp(readY(point))).toFixed(1)).join(" ");
-function glow(element, s, x, y) {
-  const shade = hue(s?.bar ?? 0);
-  element.style.setProperty("--hue", shade);
-  element.style.setProperty("--beat", (2.4-1.6*clamp(s?.bar)).toFixed(2)+"s");
-  element.style.setProperty("--fx", clamp(x)*100 + "%");
-  element.style.setProperty("--fy", (1-clamp(y))*100 + "%");
-}
 export function renderPad(s, active, x, y) {
   if (s?.toy !== VG) return;
-  glow($("pad"),s,x,y);
+  $("pad").style.setProperty("--fx", clamp(x)*100 + "%");
+  $("pad").style.setProperty("--fy", (1-clamp(y))*100 + "%");
   const level = padLevel(y);
   $("paceFill").style.height = (active ? level*100 : 0) + "%";
   $("powerFill").style.height = "0%";
@@ -34,11 +28,8 @@ export function renderPad(s, active, x, y) {
     !s.powerLimit ? "Waiting for the host" : active ? "Lift to stop" : "Touch higher for more speed");
   put("touchTip","Lift to stop");
 }
-export function mirror(s, contact) {
+export function mirror(s) {
   if (s.toy !== VG) return;
-  const surface = $("fingerDot").parentElement;
-  glow(surface,s,contact?.x,contact?.y);
-  surface.classList.toggle("tracking",!!contact);
   $("hostBar").style.background = hue(s.bar);
 }
 export function guestDisplay(s) {
