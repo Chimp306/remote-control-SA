@@ -248,14 +248,14 @@ let travel;
 function showSpeed(speed, cap) {
   put("motor",String(speed));
   put("cap",Number.isFinite(cap) ? "Limit " + cap + "%" : "Waiting");
-  $("powerBand").style.width = speed + "%";
+  $("stroke").classList.toggle("moving",speed > 0);
   if (!speed || reducedMotion.matches) {
     travel?.cancel();
     travel = null;
     return;
   }
   travel ??= $("shuttle").animate(
-    [{transform:"translateX(0)"},{transform:"translateX(300%)"}],
+    [{transform:"translateY(0)"},{transform:"translateY(-212.5%)"}],
     {duration:1000,iterations:Infinity,direction:"alternate",easing:"ease-in-out"}
   );
   const rate = .48 + speed * .046;
@@ -552,6 +552,7 @@ function current() {
     seconds: state.seconds,
     ...(state.manual && {
       minimum: state.minimum,
+      edgeAt: state.edgeAt,
       ready: state.recovered(pressure,cutoff,now) && (preview || sensorFresh()),
     }),
     edges: state.edges,
@@ -635,10 +636,15 @@ for (const id of ["hostRecap","guestRecap"]) $(id).onclick = () => {
   $("recap").showModal();
 };
 $("recapDone").onclick = $("closeRecap").onclick = () => $("recap").close();
+// Use the host clock so a longer minimum never restarts the elapsed timer.
+// A host still running the previous version only provides whole seconds left.
+let recoveryStart;
 function showRecovery(s) {
   put("edgeNumber","Edge " + s.edges);
-  put("remaining",s.rest + "s");
-  $("dial").style.setProperty("--left",100 * s.rest / s.minimum + "%");
+  if (!recovery.open) recoveryStart = s.stamp - (s.minimum - s.rest) * 1000;
+  const elapsed = Math.max(0,(s.stamp - (s.edgeAt ?? recoveryStart)) / 1000);
+  put("elapsedRest",timeText(Math.floor(elapsed)));
+  $("dial").style.setProperty("--left",100 * Math.min(1,elapsed / s.minimum) + "%");
   put("floorText","Host minimum · " + s.minimum + "s");
   put("responseValue",Math.round(s.bar * 100) + "%");
   const y = bar => (70 - 64 * bar).toFixed(1);
@@ -648,7 +654,7 @@ function showRecovery(s) {
   $("signal").setAttribute("d",line);
   $("area").setAttribute("d",line+" L316 76 L"+(316-(s.stamp-points[0].t)*.039)+" 76 Z");
   $("tip").setAttribute("cy",y(s.bar));
-  put("readyNote",s.rest ? "Waiting for the host minimum" :
+  put("readyNote",s.rest ? s.rest + "s left until minimum" :
     s.ready ? "Resume when you’re ready" : "Waiting for Civet to settle");
   $("resumeControl").disabled = !s.ready;
   if (!recovery.open) recovery.showModal();

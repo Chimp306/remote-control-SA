@@ -11,8 +11,8 @@
   <link rel="stylesheet" href="./style.css?v=touch-1">
   <link rel="stylesheet" href="./touch.css?v=range-1">
   <script defer src="./peerjs.min.js"></script>
-  <script type="module" src="./app.js?v=resume-1"></script>
-  <link rel="stylesheet" href="./motion.css?v=1">
+  <script type="module" src="./app.js?v=vertical-2"></script>
+  <link rel="stylesheet" href="./motion.css?v=vertical-2">
 </head>
 <body>
   <svg class="definitions" width="0" height="0" aria-hidden="true">
@@ -128,13 +128,14 @@
             <h2 class="cluster"><i data-icon="wave"></i><span id="guestToy">Controller</span></h2>
             <span class="chip"><i class="dot" id="padDot"></i><span id="padStatus">Waiting</span></span>
           </div>
+          <div class="playSurface">
           <div id="stroke" hidden>
-            <div class="readout"><span>Speed target</span><strong><span id="motor">0</span><small>%</small></strong></div>
-            <div class="instrument">
-              <div class="rail"><div id="shuttle"></div></div>
-              <div class="ticks"><i id="powerBand"></i></div>
-              <div class="line"><span>0</span><span id="cap"></span><span>100%</span></div>
+            <div class="readout"><span>Target</span><strong><span id="motor">0</span><small>%</small></strong></div>
+            <div class="instrument" aria-hidden="true">
+              <div class="shaft"></div>
+              <div id="shuttle"><i></i></div>
             </div>
+            <span id="cap"></span>
           </div>
           <button id="pad" class="art" disabled aria-label="Power control pad">
             <canvas id="padArt" aria-hidden="true"></canvas>
@@ -147,6 +148,7 @@
             <span class="focus"><i data-icon="hand"></i><i class="print" aria-hidden="true"><svg><use href="#print"/></svg></i><span id="padTitle">Touch to set power</span><small id="padHint">Idle · 0% power</small></span>
             <i id="myFinger" hidden><svg class="print" aria-hidden="true"><use href="#print"/></svg></i>
           </button>
+          </div>
           <div id="touchFooter" hidden class="line"><span class="cluster"><i data-icon="hand"></i><span id="touchTip">Lift to stop</span></span><span id="paceLabel">No contact</span></div>
           <div id="fixedPower" class="panel stack" hidden>
             <form id="powerForm" class="stack">
@@ -232,7 +234,7 @@
   <dialog id="recovery" aria-labelledby="edgeNumber">
     <div class="recoveryBody">
       <h2 id="edgeNumber"></h2>
-      <div class="dial" id="dial"><div><small>Cooldown</small><strong id="remaining"></strong></div></div>
+      <div class="dial" id="dial"><div><small>Since edge</small><strong id="elapsedRest"></strong></div></div>
       <p id="floorText"></p>
       <div class="line"><span>Civet response</span><b id="responseValue"></b></div>
       <svg class="scope" viewBox="0 0 320 76" preserveAspectRatio="none" aria-hidden="true">
