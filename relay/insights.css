@@ -95,7 +95,7 @@
 .ri-intervals span {font-size:.75rem;color:var(--ri-quiet);text-align:center;padding:.46rem .1rem;border-radius:10px;background:#98ffc009}
 .ri-intervals b {display:block;font-size:1rem;color:#f8f6ee}
 
-/* Show only one chart while reviewing so the resume and stop actions stay visible. */
+/* Show only one chart while reviewing so the resume action stays visible. */
 #recovery:has(#replaySlot details[open]) .scope {display:none}
 #recovery:has(#replaySlot details[open]) .recoveryBody {gap:clamp(.3rem,1svh,.7rem)}
 #recovery:has(#replaySlot details[open]) #dial {width:clamp(100px,16svh,142px);margin:0 auto}
@@ -114,11 +114,4 @@
 }
 @media (max-height:610px) {
   #recovery:has(#replaySlot:not([hidden])) .recoveryBody {gap:.18rem;padding-block:.32rem}
-  #recovery:has(#replaySlot:not([hidden])) #endRecovery {
-    position:sticky;
-    bottom:0;
-    background:#17201d;
-    box-shadow:0 5px 0 5px #17201d;
-    z-index:1;
-  }
 }

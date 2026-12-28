@@ -8,14 +8,14 @@
   <meta name="theme-color" content="#070f0c">
   <title>Relay · CTMP</title>
   <link rel="stylesheet" href="../app/studio.css?v=play-2">
-  <link rel="stylesheet" href="./style.css?v=touch-1">
+  <link rel="stylesheet" href="./style.css?v=tempo-1">
   <link rel="stylesheet" href="./touch.css?v=steady-1">
   <script defer src="../remote/peerjs.min.js"></script>
-  <script type="module" src="./app.js?v=steady-1"></script>
-  <link rel="stylesheet" href="./motion.css?v=steady-1">
+  <script type="module" src="./app.js?v=tempo-1"></script>
+  <link rel="stylesheet" href="./motion.css?v=tempo-1">
   <link rel="stylesheet" href="./host.css">
-  <link rel="stylesheet" href="./deck.css">
-  <link rel="stylesheet" href="./insights.css">
+  <link rel="stylesheet" href="./deck.css?v=tempo-1">
+  <link rel="stylesheet" href="./insights.css?v=tempo-1">
 </head>
 <body>
   <svg class="definitions" width="0" height="0" aria-hidden="true">
@@ -33,7 +33,7 @@
         <a class="button" id="receiverDemoLink" href="?demo=receiver"><i data-icon="eye"></i><span>Try demo</span></a>
         <button id="setup" aria-label="Device setup" class="iconMobile"><i data-icon="settings"></i><span>Devices</span></button>
       </div>
-      <div class="cluster" id="guestTools" hidden><span id="role">Guest</span><button id="studioStop" aria-label="Stop session" hidden><span>Stop</span><span>session</span></button></div>
+      <div class="cluster" id="guestTools" hidden><span id="role">Guest</span></div>
     </div>
   </header>
   <main class="wrap">
@@ -106,6 +106,18 @@
               <div class="line"><small id="rangeInfo">Share of the toy’s range</small><div class="cluster percent"><input id="maxPower" type="number" inputmode="numeric" min="0" max="100" step="1" required value="100"><span>%</span><button type="submit">Apply</button></div></div>
               <small id="speedHelp" hidden>Set any limit from 0% to 100%. Touching the top requests that speed. Raising the limit requires a new touch.</small>
             </form>
+            <details id="matchPanel" hidden>
+              <summary>Match receiver speed</summary>
+              <p id="matchHelp">Time 10 full up-and-down strokes at a steady speed. This adjusts only the guest animation. The controls here never run the motor.</p>
+              <form id="matchForm">
+                <label>Speed (%)<input required type="number" id="matchSpeed" min="1" max="100" step="1" inputmode="numeric" placeholder="20"></label>
+                <label>10 strokes (s)<input required type="number" id="matchSeconds" min="2" max="600" step="any" inputmode="decimal" placeholder="Seconds"></label>
+                <button type="button" id="matchTimer">Start timing</button>
+                <button type="submit" id="matchSave">Save timing</button>
+              </form>
+              <small id="matchNote" role="status"></small>
+              <div id="matchList"></div>
+            </details>
             <div id="minimumHost" class="minimum" hidden>
               <div class="line"><label for="delayHost">Minimum cooldown</label><output id="delayHostValue">10s</output></div>
               <input id="delayHost" type="range" min="1" max="60" step="1" value="10">
@@ -143,7 +155,6 @@
         <div id="deckTools">
           <button id="angle" aria-label="Change receiver view" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m12 2 9 5v10l-9 5-9-5V7zM3 7l9 5 9-5m-9 5v10"/></svg><span>Front</span></button>
           <button id="cinema" aria-label="Focus mode and full screen" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 4H4v5m11-5h5v5M4 15v5h5m6 0h5v-5"/></svg><span>Focus</span></button>
-          <button id="restart" hidden>Restart</button>
           <button id="more" aria-label="More options and session graph"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7h3m4 0h11M3 17h11m4 0h3"/><circle cx="8" cy="7" r="2.5"/><circle cx="16" cy="17" r="2.5"/></svg><span>More</span></button>
         </div>
       </div>
@@ -295,7 +306,7 @@
           <p id="message" class="meta" aria-live="polite">Waiting for the host to enable control.</p>
           <button id="guestRecap" class="plain" hidden>Summary</button>
           <button id="previewEdge" hidden><i data-icon="shine"></i>Preview edge</button>
-          <button class="stop" id="guestStop" hidden><i data-icon="stop"></i>Stop session</button>
+          <button class="stop" id="localTestStop" hidden><i data-icon="stop"></i>Stop test</button>
         </div>
       </div>
     </section>
@@ -306,11 +317,10 @@
         <label class="line" for="fineToggle">Fine control gesture<input type="checkbox" role="switch" id="fineToggle" aria-describedby="fineInfo"></label>
         <small id="fineInfo">When enabled, slide sideways to make smaller speed changes until you lift. Slide to the bottom for minimum speed.</small>
         <label class="line" for="leftHand">Left-handed layout<input type="checkbox" role="switch" id="leftHand"></label>
-        <small>The receiver illustrates your speed target. Its position is estimated. Edge level shows progress towards the host’s cutoff.</small>
+        <small>The receiver estimates the rhythm of the last accepted speed. Its exact position may differ. Edge level shows progress towards the host’s cutoff.</small>
         <div id="plotSlot"></div>
         <div id="vibeSlot"></div>
         <button id="dim" aria-pressed="false">Dim display</button>
-        <button id="moreStop" class="stop">Stop session</button>
       </div>
     </dialog>
     <dialog id="recap" aria-labelledby="recapTitle">
@@ -377,7 +387,6 @@
       <span id="restCue" role="status" hidden></span>
       <p id="readyNote" role="status"></p>
       <button class="primary" id="resumeControl" disabled>Resume control</button>
-      <button class="plain" id="endRecovery">Stop session</button>
     </div>
   </dialog>
   <dialog id="reward" aria-labelledby="rewardCount">

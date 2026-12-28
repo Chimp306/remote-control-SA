@@ -1,3 +1,4 @@
+import { advancePhase } from "./cadence.js?v=tempo-1";
 // The model illustrates the requested motor setting. No device or sensor input
 // is used for position. Model space is centred on the vertical travel axis.
 const vertex = `
@@ -223,7 +224,7 @@ export function initReceiver(canvas,onFailure){
     gl.blendFuncSeparate(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA,gl.ONE,gl.ONE_MINUS_SRC_ALPHA);
     const count=mesh.indices.length;
     const views=[['Front',0,9],['Left',-32,22],['Right',32,5]];
-    let perspective=0, phase=0, speed=0, previous=0;
+    let perspective=0, phase=0, spm=0, previous=0;
     function resize(){
       if(closed) return;
       const w=canvas.clientWidth, h=canvas.clientHeight;
@@ -248,8 +249,8 @@ export function initReceiver(canvas,onFailure){
     }
     function animate(now){
       frame=0;
-      if(!speed || still.matches || document.hidden || closed) return;
-      if(previous) phase=(phase+Math.min(60,now-previous)*.001*Math.PI*(.48+.046*speed))%(2*Math.PI);
+      if(!spm || still.matches || document.hidden || closed) return;
+      if(previous) phase=advancePhase(phase,spm,now-previous);
       previous=now;
       draw();
       frame=requestAnimationFrame(animate);
@@ -257,7 +258,7 @@ export function initReceiver(canvas,onFailure){
     function schedule(){
       if(frame) cancelAnimationFrame(frame);
       frame=previous=0;
-      if(speed && !still.matches && !document.hidden && !closed)
+      if(spm && !still.matches && !document.hidden && !closed)
         frame=requestAnimationFrame(animate);
     }
     motionChange=()=>{
@@ -271,10 +272,10 @@ export function initReceiver(canvas,onFailure){
     canvas.addEventListener('webglcontextlost',failed);
     resize();
     return {
-      setSpeed(value){
-        const last=speed;
-        speed=Number.isFinite(value)?Math.min(100,Math.max(0,value)):0;
-        if((speed>0)!==(last>0)) schedule();
+      setCadence(value){
+        const last=spm;
+        spm=Number.isFinite(value)?Math.min(300,Math.max(0,value)):0;
+        if((spm>0)!==(last>0)) schedule();
       },
       cycleView(){
         perspective=(perspective+1)%views.length;

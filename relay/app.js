@@ -1,4 +1,5 @@
-import { createDeck } from "./deck.js";
+import { receiverTiming, strokesPerMinute, guestCadence } from "./cadence.js?v=tempo-1";
+import { createDeck } from "./deck.js?v=tempo-1";
 import { Insights } from "./insights.js";
 import { PulseDetector, previewRecovery } from "./pulses.js?v=edge-pulses-1";
 import { guestPulses } from "./pulse-view.js?v=steady-1";
@@ -61,7 +62,9 @@ const powerLimits = { opossum: 100, lush: 100, vacuglide: DEFAULT };
 const touch = new TouchSession();
 const responseHistory = new History();
 const insights = new Insights();
-const deck = visitor ? createDeck(preview,stopGuest,release) : null;
+// Real guests only receive the current cadence, never the host’s saved table.
+const timings = isGuest ? [] : receiverTiming({host:!visitor,demo:receiverDemo});
+const deck = visitor ? createDeck(preview,release) : null;
 let cue = "", cueUntil = 0, startX = 0, fineAnchor = null;
 for (const button of document.querySelectorAll("[data-cue]")) {
   button.onclick = () => {
@@ -79,6 +82,7 @@ const pressurePulses = new PulseDetector();
 const feedbackPulses = visitor ? guestPulses() : null;
 let gestureId = 0, demoGesture = -1, press = null, airNote = "";
 let stopping = null, speedSent = 0, sentAt = -Infinity, activeTarget = null;
+let acceptedSpeed = 0;
 let pendingSpeed, switchingToy = false, sentLevel = 0, drivingContact = null;
 const hostTouch = () => !visitor && toy === VG;
 const privatePanel = $("privatePanel");
@@ -91,8 +95,6 @@ const state = new Session(),
   keys = ["Zero", "Base", "Half", "Full"];
 const recovery = $("recovery");
 recovery.oncancel = e => e.preventDefault();
-$("endRecovery").hidden = false;
-$("endRecovery").onclick = stopGuest;
 $("resumeControl").onclick = () => {
   if (!snapshot?.ready || !snapshot.held || !snapshot.armed) return;
   action({type:"resume", epoch:snapshot.epoch, stamp:snapshot.stamp});
@@ -268,8 +270,9 @@ function resetTouch() {
 // Illustrative tempo only. The device supplies no position or RPM telemetry.
 const reducedMotion = matchMedia("(prefers-reduced-motion: reduce)");
 let travel;
-function showSpeed(speed, cap) {
-  const usingModel = deck?.speed(speed);
+function showSpeed(speed, cap, command) {
+  const spm = guestCadence(speed,command,gestureId,timings);
+  const usingModel = deck?.cadence(spm);
   put("motor",String(speed));
   put("cap",Number.isFinite(cap) ? "Limit " + cap + "%" : "Waiting");
   if (usingModel || reducedMotion.matches || !Number.isFinite(cap)) {
@@ -278,7 +281,7 @@ function showSpeed(speed, cap) {
     return;
   }
   // Freeze in place on lift. Keep phase through every change of speed.
-  if (!speed) {
+  if (!spm) {
     if (travel?.playState === "running") travel.pause();
     return;
   }
@@ -287,7 +290,7 @@ function showSpeed(speed, cap) {
     {duration:1000,iterations:Infinity,direction:"alternate",easing:"cubic-bezier(.37,0,.63,1)"}
   );
   if (travel.playState === "paused") travel.play();
-  const rate = .48 + speed * .046;
+  const rate = spm / 30; // One second per half stroke at playback rate 1.
   if (travel.playbackRate !== rate) travel.updatePlaybackRate(rate);
 }
 function paintPad(sample) {
@@ -313,11 +316,10 @@ function paintPad(sample) {
   renderPad(sample,active,touchX,pos);
   if (sample?.minimum) put("paceLabel","Host minimum · " + sample.minimum + "s");
   $("stroke").hidden = sample?.toy !== VG;
-  if (sample?.toy === VG) showSpeed(active ? speedFor(padLevel(pos),limit) : 0, sample.powerLimit);
+  if (sample?.toy === VG) showSpeed(active ? speedFor(padLevel(pos),limit) : 0, sample.powerLimit, sample.receiver);
   // No time-driven canvas effects in VacuGlide. Only the sleeve cycles.
   if (sample?.toy === VG) {
     if (!deck) padArt(0,.5);
-    if (preview && !sample.armed) { put("padTitle","Preview ended"); put("padHint","Tap Restart below"); }
   }
   else padArt(active ? setting/100 : 0,active ? 1-pos : .5);
 }
@@ -337,7 +339,7 @@ function zero(force = false) {
   activeOutput = false;
   const target = activeTarget || toy;
   activeTarget = drivingContact = null;
-  speedSent = 0;
+  acceptedSpeed = speedSent = 0;
   sentAt = -Infinity;
   if (target === VG) closeValve();
   const task = dev.stop(target).then(result => {
@@ -372,7 +374,7 @@ function halt(reason) {
   clearTouch();
   if (!visitor) {
     $("guest").hidden = true;
-    $("guestStop").hidden = true;
+    $("localTestStop").hidden = true;
   }
   status(reason);
   updateSetup();
@@ -460,7 +462,7 @@ $("done").onclick = $("closeSetup").onclick = () => setup.close();
 function updateSetup() {
   $("hostCues").hidden = !hostTouch() || !state.armed || owner !== "remote";
   privatePanel.hidden = !hostTouch();
-  $("minimumHost").hidden = !hostTouch();
+  $("minimumHost").hidden = $("matchPanel").hidden = !hostTouch();
   $("stopPresets").hidden = !hostTouch() || !!briefTestUntil;
   options?.setSensed(!hostTouch());
   $("connectToy").disabled = switchingToy || zeroCheck.active;
@@ -527,7 +529,7 @@ function arm(source) {
     lastTick = clock();
     timer.reset();
     $("guest").hidden = false;
-    $("guestStop").hidden = false;
+    $("localTestStop").hidden = false;
     updateSetup();
     status("Five-second toy test · output capped at " + (toy === VG ? "1%." : "10%."));
     $("guest").scrollIntoView({ behavior: "smooth" });
@@ -558,7 +560,7 @@ function arm(source) {
   lastTick = clock();
   timer.reset();
   $("guest").hidden = source !== "self";
-  $("guestStop").hidden = source !== "self";
+  $("localTestStop").hidden = source !== "self";
   updateSetup();
   if (source === "remote" && !receiverDemo) net("Guest connected · control enabled");
   status(
@@ -598,6 +600,13 @@ function current() {
     ...(state.manual && {
       ...(state.until && {pulse: pressurePulses.latest(now)}),
       minimum: state.minimum,
+      // Position isn't reported. Estimate the tempo from the most recent
+      // accepted command for this touch, independently of the live target.
+      ...(!preview && {receiver:{
+        id:contact?.id,
+        spm:contact && contact===drivingContact && !state.until && activeOutput
+          ? strokesPerMinute(acceptedSpeed,timings) : 0,
+      }}),
       ...(cueUntil > now && {cue}),
       edgeAt: state.edgeAt,
       ready: state.recovered(pressure,cutoff,now) && (preview || sensorFresh()),
@@ -659,27 +668,14 @@ function drawChannels(s) {
 $("rewardControls").onclick = () => $("reward").close();
 let lastReward = 0;
 const reward = $("reward");
-$("rewardStop").hidden = isGuest || preview;
-$("rewardStop").onclick = () => {
-  if (!isGuest && !preview) halt("Stopped by host.");
-  else if (isGuest) stopGuest();
+$("rewardStop").hidden = visitor;
+$("rewardStop").onclick = () => { if (!visitor) halt("Stopped by host."); };
+$("localTestStop").onclick = () => {
+  if (!visitor && owner === "self") {
+    release();
+    halt("Local test stopped.");
+  }
 };
-function stopGuest() {
-  release();
-  if (preview) {
-    halt("Preview ended.");
-    render(current());
-    if (!$("guestRecap").hidden) $("recap").showModal();
-    return;
-  }
-  if (isGuest && snapshot) {
-    action({type:"stop", epoch:snapshot.epoch});
-    feedbackPulses?.reset();
-    $("pad").disabled = true;
-  }
-  else if (owner === "self") halt("Local test stopped.");
-}
-$("guestStop").onclick = stopGuest;
 for (const button of document.querySelectorAll("[data-rest]")) button.onclick = () => {
   if (snapshot?.toy === VG && snapshot.armed && snapshot.held)
     action({type:"rest",seconds:Number(button.dataset.rest),epoch:snapshot.epoch});
@@ -784,8 +780,8 @@ function render(s) {
   put("padStatus", !s.armed ? "Waiting" : s.held ? "Resting" : "Live");
   $("padDot").classList.toggle("on",s.armed && !s.held);
   $("statusDot").classList.toggle("on",s.armed);
-  $("guestStop").hidden = !(isGuest || owner === "self") || !s.armed;
-  $("rewardStop").hidden = preview;
+  $("localTestStop").hidden = visitor || owner !== "self" || !s.armed;
+  $("rewardStop").hidden = visitor;
   $("previewEdge").disabled = s.held;
   $("edges").textContent = s.edges + (s.edges === 1 ? " edge" : " edges");
   $("bar").style.width = s.bar * 100 + "%";
@@ -823,8 +819,14 @@ function receive(d, source) {
   }
   if (source !== owner || !state.armed) return;
   expireTouch(clock());
-  if (d.type === "stop" && (toy === VG || d.epoch === state.epoch)) {
-    halt("Stopped by guest. Enable control again when ready.");
+  // Older guest pages may still ask to stop. Treat that as lifting a
+  // finger, never as permission to end a session or clear a cooldown.
+  if (d.type === "stop") {
+    if (d.epoch === state.epoch && !state.until) {
+      if (toy === VG) touch.release(clock());
+      state.resetInput();
+      zero();
+    }
     return;
   }
   if (state.manual && d.type === "resume") {
@@ -914,7 +916,7 @@ function closeRoom(message) {
     put("padTitle","Connection closed");
     put("padHint","Reopen your guest link");
     $("minus").disabled = $("plus").disabled = true;
-    $("guestStop").hidden = true;
+    $("localTestStop").hidden = true;
     $("statusDot").classList.remove("on");
     $("padDot").classList.remove("on");
     put("padStatus","Offline");
@@ -1067,6 +1069,7 @@ function moveDevice(s,now) {
     demand = motorTarget(demand, powerLimits[VG], !!briefTestUntil);
     if (!demand) return zero();
     if (!first && speedSent <= powerLimits[VG] && now-sentAt < 250) return;
+    if (first) acceptedSpeed = 0;
     drivingContact = touch.contact;
     speedSent = demand;
     sentAt = now;
@@ -1077,8 +1080,12 @@ function moveDevice(s,now) {
   const write = dev.setOutput(toy,{ a: toy === "lush" ? demand * .65 : demand,b:s.b },
     {hardwareCap:40,speedCap:100}).catch(e => halt(e.message));
   if (toy === VG) {
+    const requestedContact = drivingContact;
     pendingSpeed = write;
-    write.finally(() => { if (pendingSpeed === write) pendingSpeed = null; });
+    write.then(result => {
+      if (requestedContact===drivingContact && activeOutput && (result?.sent || result?.reason==="unchanged"))
+        acceptedSpeed = result.native ?? demand;
+    }).finally(() => { if (pendingSpeed === write) pendingSpeed = null; });
   }
 }
 // Only the simulated edge cooldown has pulses. Normal play builds smoothly.
@@ -1520,8 +1527,7 @@ if (receiverDemo) {
 document.addEventListener("keydown", (e) => {
   if (e.key === "Escape" && !$("moreDialog").open && !$("recap").open) {
     release();
-    if (isGuest) stopGuest();
-    else if (!preview) halt("Stopped.");
+    if (!visitor) halt("Stopped.");
   }
 });
 const phone = matchMedia("(max-width: 780px)");
@@ -1531,10 +1537,10 @@ const hostLayout = document.querySelector("#host .layout");
 const guestLayout = document.querySelector("#guest .layout");
 function dock() {
   $("hostActions").classList.toggle("mobileDock",phone.matches);
-  $("guestStop").classList.toggle("mobileDock",phone.matches);
+  $("localTestStop").classList.toggle("mobileDock",phone.matches);
   signal.classList.toggle("signalTop",phone.matches);
   (phone.matches ? hostLayout : document.querySelector(".control")).append($("hostActions"));
-  (phone.matches ? guestLayout : feedback).append($("guestStop"));
+  (phone.matches ? guestLayout : feedback).append($("localTestStop"));
   if (phone.matches) guestLayout.prepend(signal);
   else feedback.firstElementChild.after(signal);
 }

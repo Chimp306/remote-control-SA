@@ -33,7 +33,7 @@ function contours(canvas) {
   }).observe(canvas);
 }
 
-export function createDeck(preview,stop,release) {
+export function createDeck(preview,release) {
   const surface = $("stroke").parentElement;
   const dialog = $("moreDialog");
   const body = document.body;
@@ -47,19 +47,19 @@ export function createDeck(preview,stop,release) {
     if (requested) return;
     requested=true;
     contours($("silkGreen"));
-    import("./receiver.js").then(({initReceiver})=>{
+    import("./receiver.js?v=tempo-1").then(({initReceiver})=>{
       model=initReceiver($("receiver3d"),flat);
       if (!model) return;
       $("receiver3d").parentElement.classList.add("solid");
       $("angle").hidden=false;
-      model.setSpeed(target);
+      model.setCadence(target);
     }).catch(flat);
   }
   function mount(enabled) {
     if (enabled===active) return;
     active=enabled;
     body.classList.toggle("studio",active);
-    $("deck").hidden=$("studioStop").hidden=!active;
+    $("deck").hidden=!active;
     if (active) {
       $("actionSlot").prepend(surface);
       $("plotSlot").append($("responsePlot"));
@@ -68,7 +68,7 @@ export function createDeck(preview,stop,release) {
     } else {
       dialog.close();
       focusMode(false);
-      model?.setSpeed(0);
+      model?.setCadence(0);
       $("touchFooter").before(surface);
       $("channels").before($("responsePlot"));
       document.querySelector(".feedback").append($("guestRecap"),$("previewEdge"));
@@ -77,9 +77,6 @@ export function createDeck(preview,stop,release) {
   $("angle").onclick = () => {
     if (model) $("angle").querySelector("span").textContent=model.cycleView();
   };
-  $("studioStop").onclick=stop;
-  $("restart").onclick=()=>location.reload();
-  $("moreStop").onclick=()=>{dialog.close();stop();};
   $("more").onclick=()=>{release(); dialog.showModal();};
   $("detailsClose").onclick=()=>dialog.close();
   $("leftHand").onchange=()=>body.classList.toggle("leftHanded",$("leftHand").checked);
@@ -116,8 +113,6 @@ export function createDeck(preview,stop,release) {
     if (!active) return;
     put("role", preview ? "Preview" : "Connected");
     $("role").classList.add("online");
-    $("studioStop").disabled=$("moreStop").disabled=!s.armed;
-    $("restart").hidden=!preview || s.armed;
     $("previewEdge").hidden=!preview || !s.armed;
     $("more").hidden=!s.armed;
     if (!s.armed && dialog.open) dialog.close();
@@ -139,16 +134,15 @@ export function createDeck(preview,stop,release) {
     $("slope").title=slope[1];
   }
   return {
-    speed(value) {
+    cadence(value) {
       target=value;
-      model?.setSpeed(value);
+      model?.setCadence(value);
       return !!model;
     },
     render,
     offline() {
       if (!active) return;
       dialog.close();
-      $("studioStop").disabled=$("moreStop").disabled=true;
       cueText(null);
       $("more").hidden=true;
       put("role","Offline");
