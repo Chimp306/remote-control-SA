@@ -10,18 +10,13 @@
 .readout strong{display:block;font-size:2.25rem;line-height:1.08;letter-spacing:-.045em}
 .readout small{margin-left:.16em;color:var(--mint);font-size:1.2rem}
 #cap{color:var(--mint);font-size:.8rem}
-.instrument{position:relative;width:min(72%,114px);background:repeating-linear-gradient(0deg,#ffffff38 0 1px,transparent 1px 5%) left center/5% 100% no-repeat,repeating-linear-gradient(0deg,#ffffff38 0 1px,transparent 1px 5%) right center/5% 100% no-repeat}
-.shaft{position:absolute;inset:0 30%;border-radius:50% 50% 24% 24% / 26px 26px 9px 9px;background:linear-gradient(90deg,#473764,#957ab9 18%,#d0b6f0 34%,#9676b4 52%,#533e71 86%,#a88acb);box-shadow:inset 0 3px 4px #f8e6ff9e,0 0 22px #bb89fc24}
-.shaft:after{content:"";position:absolute;inset:0;border-radius:inherit;background:linear-gradient(160deg,#fff7,transparent 18%,#2c123850 75%,#130b23bb)}
-#shuttle{position:absolute;bottom:0;left:9%;width:82%;height:32%;border-radius:44% 44% 38% 38% / 16% 16% 18% 18%;background:linear-gradient(90deg,#143138,#42716e 9%,#9ce2d8 24%,#52948d 39%,#205054 68%,#0d252e 87%,#3b7579);box-shadow:0 8px 12px #11082080,inset 0 -5px 6px #0a1e28,inset 0 2px 2px #bbfff1}
-#shuttle:before,#shuttle:after{content:"";position:absolute;left:-3%;width:106%;height:20%;border-radius:50% / 42%;background:linear-gradient(90deg,#30897b,#d7fff2 21%,#84e7c8 43%,#327e76 82%,#84f5d9);box-shadow:inset 0 -3px 3px #13434880,0 2px 3px #001b2399}
-#shuttle:before{top:1%;border-top:2px solid #a5ffea}
-#shuttle:after{bottom:3%}
-#shuttle i{position:absolute;inset:36% 29%;border-radius:12px;background:#10252e;box-shadow:0 1px 1px #bfffe9;display:grid;place-items:center}
-#shuttle i:after{content:"";height:3px;width:60%;border-radius:4px;background:#4f837b}
-.moving #shuttle i:after{background:#9bffe4;box-shadow:0 0 9px #73ffe2}
-.moving #shuttle{filter:drop-shadow(0 0 9px #6affd933)}
-.touchMode #pad .focus{max-width:75%;margin-right:6%}
+.instrument{position:relative;width:100%;max-width:178px;min-height:0}
+.instrument>svg{position:absolute;inset:0;display:block;width:100%;height:100%;overflow:visible}
+#shuttle{transform-origin:0 0}
+.sleeveLamp{opacity:.48}
+.moving .sleeveLamp{opacity:1;filter:drop-shadow(0 0 4px #7fffe5)}
+#sleeveGlow{filter:drop-shadow(0 0 6px #ff5388)}
+.touchMode #pad .focus{width:75%;margin-right:6%}
 .touchMode #pad .touchScale{right:.85rem}
 #recovery{width:min(92vw,398px);background:radial-gradient(ellipse at 50% 20%,#3f2545,transparent 55%),#17121f;text-align:center;font-variant-numeric:tabular-nums}
 .recoveryBody{padding:1.5rem;display:grid;gap:.8rem}
@@ -46,3 +41,65 @@
  .recoveryBody{padding:1rem;gap:.45rem}
 }
 #resumeControl:disabled{opacity:1;background:#392c43;color:#d6c7e1}
+
+
+/* Pressure and stroke are independent. Mint tracks the target, rose tracks pressure. */
+#levelPct,#responseValue{font-variant-numeric:tabular-nums;color:#ff9aba}
+.heart{position:relative;display:inline-flex;color:#ff95bc}
+#guestHeart,#restHeart{position:absolute;inset:0;opacity:0;color:#ffc3d5;filter:drop-shadow(0 0 5px #ff6299)}
+.heart i:last-child svg{fill:currentColor}
+#pulseRow{display:flex;align-items:center;gap:.8rem;min-height:34px;font-size:.84rem;color:#e7cfdf}
+#guestSignal #pulseRow{margin-top:.42rem}
+#pulseRow>span{flex:none}
+#pulseRow>svg{flex:1;width:100%;height:28px}
+#beats{filter:drop-shadow(0 0 2px #ff6c9966)}
+#vibration{display:flex;gap:.55rem;flex:none;padding:0 .1rem;min-height:42px;background:transparent;border:0;font-size:inherit;border-radius:6px}
+#vibration i{width:34px;height:20px;display:grid;align-items:center;background:#494053;padding:3px;border-radius:99px}
+#vibration i::after{content:"";width:14px;height:14px;border-radius:50%;background:#f5edf9}
+#vibration[aria-checked=true] i{background:var(--mint)}
+#vibration[aria-checked=true] i::after{background:#143328;justify-self:end}
+#dial{position:relative}
+#dialHalo{position:absolute;pointer-events:none;inset:-2px;border-radius:50%;opacity:0;box-shadow:0 0 25px 6px #ff4c8980,inset 0 0 17px 4px #fa78af80;border:2px solid #ffceea}
+#edgeNumber{outline:0}
+#restPulses{margin-top:-.42rem}
+#recovery .scope{border-radius:5px}
+#recovery #signal{stroke-linecap:round;stroke-linejoin:round;filter:drop-shadow(0 1px 4px #ff729a59)}
+#recovery #tip{filter:drop-shadow(0 0 4px #ff729a)}
+@media(max-width:780px){
+  .touchMode .signalTop:has(#pulseRow:not([hidden])){padding-bottom:.4rem}
+  .touchMode .signalTop .cluster{gap:.4rem}
+  .touchMode .signalTop #pulseRow{margin-top:.1rem}
+  .touchMode #pad{height:clamp(275px,42svh,458px)}
+}
+@media(max-height:780px){
+  #recovery .recoveryBody{gap:.58rem;padding:1rem 1.2rem}
+  #dial{width:clamp(110px,21svh,168px);margin:.05rem auto}
+  #elapsedRest{font-size:clamp(1.6rem,4.6svh,2.2rem)}
+  #floorText{margin-bottom:.2rem}
+}
+@media(max-height:620px){
+  #recovery .recoveryBody{gap:.4rem;padding:.75rem 1rem}
+  #recovery .scope{height:8svh}
+}
+/* Only a detected peak should send a ring through the guest's touch. */
+.visitor .touchMode #myFinger::before,.visitor .touchMode #myFinger::after{animation:none;display:none}
+#fingerPulse{position:absolute;inset:0;border-radius:50%;border:2px solid #ff9dbb;opacity:0}
+@media(min-width:781px){
+  .touchMode #pad .focus{width:82%}
+  .touchMode #padTitle{font-size:clamp(1.46rem,2.3vw,2rem)}
+}
+@media(max-height:760px) and (max-width:780px){
+  .visitor:has(.touchMode) .topbar{min-height:42px}
+  .visitor:has(.touchMode) .intro{margin:.58rem 0}
+  .visitor:has(.touchMode) .intro h1{font-size:1.68rem}
+  .visitor .touchMode .controller,.visitor .touchMode #touchFooter{padding-block:.6rem}
+  .visitor .touchMode .layout{gap:.56rem}
+  .visitor .touchMode .signalTop{padding-top:.5rem}
+  .visitor .touchMode #pad{height:clamp(238px,41svh,311px)}
+  .visitor #stroke{padding-block:.5rem;gap:.35rem}
+  .visitor .touchMode #pad .focus{gap:.6rem}
+}
+@supports (width: 1cqh){
+  .instrument{container-type:size}
+  .instrument>svg{width:min(100%,58cqh);margin-inline:auto}
+}

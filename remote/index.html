@@ -11,8 +11,8 @@
   <link rel="stylesheet" href="./style.css?v=touch-1">
   <link rel="stylesheet" href="./touch.css?v=range-1">
   <script defer src="./peerjs.min.js"></script>
-  <script type="module" src="./app.js?v=vertical-2"></script>
-  <link rel="stylesheet" href="./motion.css?v=vertical-2">
+  <script type="module" src="./app.js?v=pulse-1"></script>
+  <link rel="stylesheet" href="./motion.css?v=pulse-1">
 </head>
 <body>
   <svg class="definitions" width="0" height="0" aria-hidden="true">
@@ -132,8 +132,86 @@
           <div id="stroke" hidden>
             <div class="readout"><span>Target</span><strong><span id="motor">0</span><small>%</small></strong></div>
             <div class="instrument" aria-hidden="true">
-              <div class="shaft"></div>
-              <div id="shuttle"><i></i></div>
+              <svg viewBox="0 0 160 360" preserveAspectRatio="none" focusable="false">
+                <defs>
+                  <linearGradient id="amethyst">
+                    <stop stop-color="#6f558e"/><stop offset=".08" stop-color="#ae90d5"/><stop offset=".25" stop-color="#cfb1ec"/>
+                    <stop offset=".36" stop-color="#b494d9"/><stop offset=".63" stop-color="#8767b7"/>
+                    <stop offset=".88" stop-color="#553875"/><stop offset="1" stop-color="#a786be"/>
+                  </linearGradient>
+                  <radialGradient id="crown" cx=".34" cy=".09" r=".85">
+                    <stop stop-color="#fff6ff"/><stop offset=".29" stop-color="#f8dfff" stop-opacity=".64"/>
+                    <stop offset="1" stop-color="#d1a4ff" stop-opacity="0"/>
+                  </radialGradient>
+                  <linearGradient id="fadeStem" x2="0" y2="1">
+                    <stop stop-color="#140e28" stop-opacity="0"/><stop offset="1" stop-color="#120e24" stop-opacity=".96"/>
+                  </linearGradient>
+                  <linearGradient id="shell">
+                    <stop stop-color="#16212c"/><stop offset=".055" stop-color="#476573"/><stop offset=".16" stop-color="#1c333e"/>
+                    <stop offset=".34" stop-color="#374953"/><stop offset=".47" stop-color="#22303c"/><stop offset=".78" stop-color="#111620"/>
+                    <stop offset=".93" stop-color="#233938"/><stop offset="1" stop-color="#091419"/>
+                  </linearGradient>
+                  <linearGradient id="alloy">
+                    <stop stop-color="#1c363e"/><stop offset=".045" stop-color="#6faaa9"/><stop offset=".115" stop-color="#25434e"/>
+                    <stop offset=".26" stop-color="#abd3d4"/><stop offset=".32" stop-color="#def6fb"/><stop offset=".43" stop-color="#698c95"/>
+                    <stop offset=".7" stop-color="#26383f"/><stop offset=".87" stop-color="#425d60"/>
+                    <stop offset=".95" stop-color="#a3cec4"/><stop offset="1" stop-color="#304852"/>
+                  </linearGradient>
+                  <linearGradient id="aqua">
+                    <stop stop-color="#256e6e"/><stop offset=".15" stop-color="#4adcc2"/><stop offset=".36" stop-color="#d5fffa"/>
+                    <stop offset=".56" stop-color="#64ebd4"/><stop offset=".84" stop-color="#279690"/><stop offset="1" stop-color="#78f8da"/>
+                  </linearGradient>
+                  <linearGradient id="glass">
+                    <stop stop-color="#aee9fb" stop-opacity=".42"/><stop offset=".17" stop-color="#aee9fb" stop-opacity=".1"/>
+                    <stop offset=".3" stop-color="#fff" stop-opacity=".45"/><stop offset=".51" stop-color="#d4fbff" stop-opacity=".05"/>
+                    <stop offset="1" stop-color="#0c0621" stop-opacity=".65"/>
+                  </linearGradient>
+                  <linearGradient id="mouth" x2=".24" y2="1">
+                    <stop stop-color="#74abae"/><stop offset=".45" stop-color="#33444e"/><stop offset="1" stop-color="#aad5d4"/>
+                  </linearGradient>
+                  <linearGradient id="pulseLight">
+                    <stop stop-color="#ff699c"/><stop offset=".38" stop-color="#fff1fd"/><stop offset="1" stop-color="#ff508e"/>
+                  </linearGradient>
+                  <pattern id="ruler" width="12" height="38" patternUnits="userSpaceOnUse">
+                    <path d="M0 1h9 M0 10.5h4 M0 20h4 M0 29.5h4" stroke="#dacbfc" stroke-opacity=".33" stroke-width="1.4"/>
+                  </pattern>
+                  <path id="band" d="M21 225 C25 247 135 247 139 225"/>
+                  <path id="rib" d="M26 282 C32 286 41 288 47 289 M113 289 Q129 286 134 282"/>
+                </defs>
+                <path fill="url(#ruler)" d="M1 37h11v287H1z"/>
+                <path fill="url(#ruler)" transform="translate(160) scale(-1 1)" d="M1 37h11v287H1z"/>
+                <ellipse cx="80" cy="339" rx="60" ry="13" fill="#080613" opacity=".75"/>
+                <ellipse cx="80" cy="337" rx="52" ry="9" fill="#392a4c" stroke="#70558d"/>
+                <rect x="50" y="10" width="60" height="332" rx="30" fill="url(#amethyst)"/>
+                <rect x="50" y="10" width="60" height="88" rx="30" fill="url(#crown)"/>
+                <path d="M56 73V43 Q56 24 72 19 Q60 27 60 48V130Z" fill="#fff" opacity=".36"/>
+                <path d="M106 244V49" stroke="#f1ccff" stroke-width="1.4" opacity=".35"/>
+                <rect x="50" y="170" width="60" height="172" rx="7" fill="url(#fadeStem)"/>
+                <g id="shuttle">
+                  <!-- Recessed aperture wraps behind the shaft. -->
+                  <path d="M51 209 Q19 212 19 224 V237 Q19 245 24 248 V307 Q19 311 19 317 V326 C20 352 140 352 141 326 V317 Q141 311 136 307 V248 Q141 245 141 237 V224 Q141 212 109 209 V219 C109 232 51 232 51 219Z" fill="url(#shell)" stroke="#071418" stroke-width="2"/>
+                  <path d="M19 224 V238 C19 263 141 263 141 238 V224" fill="url(#alloy)"/>
+                  <path d="M50 208C10 213 7 230 48 236 Q80 242 112 236 C153 230 150 213 110 208V216C110 231 50 231 50 216Z" fill="url(#mouth)" stroke="#c2fff8" stroke-opacity=".66"/>
+                  <path d="M50 212C37 216 36 225 53 228 Q80 234 107 228 C124 225 123 216 110 212V218C110 232 50 232 50 218Z" fill="#0d1824"/>
+                  <use href="#band" y="7" stroke="#0b161e" stroke-width="8" fill="none"/>
+                  <use href="#band" y="7" stroke="url(#aqua)" stroke-width="4" fill="none"/>
+                  <path d="M25 248 Q80 272 135 248 M25 309 Q80 333 135 309" stroke="#659589" stroke-width="1.2" fill="none"/>
+                  <path d="M25 255 Q48 270 135 257V280 Q94 261 25 275Z" fill="url(#glass)" opacity=".32"/>
+                  <g stroke-linecap="round" stroke-width="3" stroke="#070d15" fill="none">
+                    <use href="#rib"/><use href="#rib" y="6"/><use href="#rib" y="12"/><use href="#rib" y="18"/>
+                  </g>
+                  <rect x="54" y="263" width="52" height="54" rx="16" fill="#111821" stroke="#657985" stroke-width="1.8"/>
+                  <rect x="58" y="267" width="44" height="46" rx="13" fill="#0a1520" stroke="#03080a" stroke-width="2"/>
+                  <path class="sleeveLamp" d="M66 290h5l4-7 5 14 5-16 4 9h5" stroke="url(#aqua)" stroke-width="3.4" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+                  <path d="M20 313 V326 C20 351 140 351 140 326 V313 C131 336 29 336 20 313Z" fill="url(#alloy)"/>
+                  <use href="#band" y="90" stroke="#13232c" stroke-width="6" fill="none"/>
+                  <use href="#band" y="90" stroke="url(#aqua)" stroke-width="2.8" fill="none"/>
+                  <g id="sleeveGlow" opacity="0" fill="none" stroke="url(#pulseLight)">
+                    <use href="#band" y="7" stroke-width="6"/><use href="#band" y="90" stroke-width="5"/>
+                    <rect x="57" y="265" width="46" height="50" rx="15" stroke-width="3.5"/>
+                  </g>
+                </g>
+              </svg>
             </div>
             <span id="cap"></span>
           </div>
@@ -146,7 +224,7 @@
             </span>
             <span class="bloom" aria-hidden="true"></span>
             <span class="focus"><i data-icon="hand"></i><i class="print" aria-hidden="true"><svg><use href="#print"/></svg></i><span id="padTitle">Touch to set power</span><small id="padHint">Idle · 0% power</small></span>
-            <i id="myFinger" hidden><svg class="print" aria-hidden="true"><use href="#print"/></svg></i>
+            <i id="myFinger" hidden><span id="fingerPulse" aria-hidden="true"></span><svg class="print" aria-hidden="true"><use href="#print"/></svg></i>
           </button>
           </div>
           <div id="touchFooter" hidden class="line"><span class="cluster"><i data-icon="hand"></i><span id="touchTip">Lift to stop</span></span><span id="paceLabel">No contact</span></div>
@@ -165,15 +243,33 @@
         </div>
         <div class="card panel stack feedback">
           <div class="line"><h2>Live response</h2><span class="cluster"><i data-icon="time"></i><span id="played">00:00</span></span></div>
-          <div id="guestSignal"><div class="line"><label>Arousal</label><span class="cluster"><span id="trend" hidden></span><i data-icon="heart"></i></span></div><div class="meter"><i id="bar"></i></div></div>
+          <div id="guestSignal">
+            <div class="line">
+              <span id="edgeLabel">Arousal</span>
+              <span class="cluster"><span id="trend" hidden></span><strong id="levelPct" hidden></strong>
+                <span class="heart"><i data-icon="heart"></i><i id="guestHeart" data-icon="heart"></i></span>
+              </span>
+            </div>
+            <div class="meter"><i id="bar"></i></div>
+            <div id="pulseRow" hidden>
+              <span>Live pulses</span>
+              <svg viewBox="0 0 160 28" preserveAspectRatio="none" aria-hidden="true">
+                <path d="M1 14H159" stroke="#ba9bb980" stroke-width="2" stroke-linecap="round" stroke-dasharray=".1 5"/>
+                <path id="beats" stroke="#ff93bb" stroke-width="3" stroke-linecap="round"/>
+              </svg>
+              <button id="vibration" type="button" role="switch" aria-checked="false" title="Vibrate this phone with each pulse" hidden>
+                <span id="vibrationLabel">Vibrate</span><i aria-hidden="true"></i>
+              </button>
+            </div>
+          </div>
           <div><div class="line"><label for="guestTease">Tease meter</label><strong id="edges">0 edges</strong></div><progress class="tease" id="guestTease" max="1" value="0"></progress></div>
           <figure id="responsePlot" class="divider" hidden>
-            <figcaption class="line"><span>Your touch &amp; response</span><small>Last 30s</small></figcaption>
-            <svg class="graph" viewBox="0 0 300 76" preserveAspectRatio="none" role="img" aria-label="Touch speed and Civet response over 30 seconds">
+            <figcaption class="line"><span>Your touch &amp; edge level</span><small>Last 30s</small></figcaption>
+            <svg class="graph" viewBox="0 0 300 76" preserveAspectRatio="none" role="img" aria-label="Touch speed and edge level over 30 seconds">
               <path d="M0 4H300 M0 38H300 M0 72H300" class="grid"/>
               <path id="touchTrace" class="speedPath"/><path id="civetTrace" class="signalPath"/>
             </svg>
-            <div class="channelKey cluster"><span>Civet response</span><span>Your pace</span></div>
+            <div class="channelKey cluster"><span>Edge level</span><span>Your pace</span></div>
           </figure>
           <figure id="channels" class="divider" hidden>
             <figcaption class="line"><span>Channel levels</span><small>Last 6 seconds</small></figcaption>
@@ -195,8 +291,8 @@
       <div class="line"><h2 id="recapTitle">Session summary</h2><button class="icon" id="closeRecap" aria-label="Close summary"><i data-icon="close"></i></button></div>
       <div class="panel stack">
         <div class="stats"><div><span>Session</span><b id="sumTime"></b></div><div><span>In touch</span><b id="sumContact"></b></div><div><span>Edges</span><b id="sumEdges"></b></div></div>
-        <figure><figcaption class="line">Civet response <small>Full session</small></figcaption>
-          <svg viewBox="0 0 300 76" class="graph" preserveAspectRatio="none" role="img" aria-label="Civet response during this session">
+        <figure><figcaption class="line">Edge level <small>Full session</small></figcaption>
+          <svg viewBox="0 0 300 76" class="graph" preserveAspectRatio="none" role="img" aria-label="Edge level during this session">
             <path d="M0 4H300 M0 38H300 M0 72H300" class="grid"/><path id="summaryTrace" class="signalPath"/>
           </svg>
         </figure>
@@ -233,15 +329,16 @@
   </dialog>
   <dialog id="recovery" aria-labelledby="edgeNumber">
     <div class="recoveryBody">
-      <h2 id="edgeNumber"></h2>
-      <div class="dial" id="dial"><div><small>Since edge</small><strong id="elapsedRest"></strong></div></div>
+      <h2 id="edgeNumber" tabindex="-1" autofocus></h2>
+      <div class="dial" id="dial"><i id="dialHalo" aria-hidden="true"></i><div><small>Since edge</small><strong id="elapsedRest"></strong></div></div>
       <p id="floorText"></p>
-      <div class="line"><span>Civet response</span><b id="responseValue"></b></div>
+      <div class="line"><span class="cluster"><span class="heart"><i data-icon="heart"></i><i id="restHeart" data-icon="heart"></i></span>Edge level</span><b id="responseValue"></b></div>
       <svg class="scope" viewBox="0 0 320 76" preserveAspectRatio="none" aria-hidden="true">
         <defs><linearGradient id="wash" x2="0" y2="1"><stop stop-color="#ff93bf" stop-opacity=".4"/><stop offset="1" stop-color="#ff93bf" stop-opacity="0"/></linearGradient></defs>
         <path d="M0 6H320M0 38H320M0 70H320" stroke="#ffffff18"/>
         <path id="area" fill="url(#wash)"/><path id="signal" stroke="#ff98c8" stroke-width="2.4" fill="none"/><circle id="tip" cx="316" r="3.6" fill="#fff"/>
       </svg>
+      <div id="restPulses"></div>
       <p id="readyNote" role="status"></p>
       <button class="primary" id="resumeControl" disabled>Resume control</button>
       <button class="plain" id="endRecovery">Stop session</button>

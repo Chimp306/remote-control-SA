@@ -42,14 +42,18 @@ After an early stop, the timer must finish and pressure must fall below both the
 
 The pad uses a fixed scale. Touching the top immediately requests the host limit, even on first contact. Start at the bottom for the slowest speed. A touch at the same height always requests the same speed for a given limit. At the default limit the bottom requests 5%, the middle 23% (rounded to a whole percentage) and the top 40%. **Lift to stop.** Both screens show the target and the limit.
 
-A 450 ms contact timeout, lost connection, hiding the guest pad or the Civet cutoff cancels contact. Neither a heartbeat nor a delayed move can start the motor. The host sets a minimum cooldown from 1 to 60 seconds (default 10, remembered in this browser). Changes during a pause apply from the original edge. The guest sees the minimum, time remaining before the minimum, total elapsed time since the edge and live Civet response. Once time and pressure checks pass, the guest can wait indefinitely, then tap **Resume control** and touch again. The vertical sleeve illustrates requested speed, not measured motion. The separate five-second local test without Civet stays limited to 1%.
+A 450 ms contact timeout, lost connection, hiding the guest pad or the Civet cutoff cancels contact. Neither a heartbeat nor a delayed move can start the motor. The host sets a minimum cooldown from 1 to 60 seconds (default 10, remembered in this browser). Changes during a pause apply from the original edge. The guest sees the minimum, time remaining before the minimum, total elapsed time since the edge and live pressure changes. Once time and pressure checks pass, the guest can wait indefinitely, then tap **Resume control** and touch again. The vertical sleeve illustrates requested speed, not measured motion. The separate five-second local test without Civet stays limited to 1%.
+
+**Edge level** runs from your calibrated Base to the host cutoff (100%). A predictive stop can occur earlier. The number describes pressure and cannot predict orgasm.
+
+**Live pulses** marks brief rises followed by a fall in pressure. Movement can also produce peaks. The detector uses readings before the meter is capped, so pulses can still appear at 100%. Each mark lasts six seconds. The receiver and cooldown ring light up on the same event. The guest can opt into **Vibrate** on compatible touch devices. Larger peaks request longer taps on the guest’s phone. Vibration starts off, stays local to the guest and resets when play stops. Pulse feedback cannot change motor speed, valve settings, stop detection or recovery.
 
 The 30-second graph compares relative pace with the calibrated Civet signal. The end summary counts contact time, excluding gaps and cooldowns from build durations. The reported speed is a requested setting. Arousal is a pressure proxy. Session history stays in page memory.
 
 ## Testing
 
 - `/remote/?demo=receiver&toy=vacuglide` simulates the host and valves.
-- `/remote/?preview=vacuglide` simulates the guest pad and cooldown.
+- `/remote/?preview=vacuglide` simulates the guest pad and cooldown. Tap **Preview next edge** for a series of fading pressure pulses.
 - `node --test tests/*.test.mjs remote/*.test.mjs solo2/tests/*.test.mjs` runs the suites with mock transports.
 
 The simulations do not establish actual valve direction, motor movement or cloud response times on a physical device.

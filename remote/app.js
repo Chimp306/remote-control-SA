@@ -1,3 +1,5 @@
+import { PulseDetector, previewRecovery } from "./pulses.js?v=pulse-1";
+import { guestPulses } from "./pulse-view.js?v=pulse-1";
 import { decorate, silk } from "../app/studio.js?v=14a";
 import { deviceFetch, sessionClock } from "../app/session-clock.js";
 import { playOptions } from "../app/play-options.js";
@@ -57,6 +59,8 @@ $("toy").value = toy;
 const powerLimits = { opossum: 100, lush: 100, vacuglide: DEFAULT };
 const touch = new TouchSession();
 const responseHistory = new History();
+const pressurePulses = new PulseDetector();
+const feedbackPulses = visitor ? guestPulses() : null;
 let gestureId = 0, demoGesture = -1, press = null, airNote = "";
 let stopping = null, speedSent = 0, sentAt = -Infinity, activeTarget = null;
 let pendingSpeed, switchingToy = false, sentLevel = 0, drivingContact = null;
@@ -143,6 +147,8 @@ const dev = new DeviceManager({
     sensorTime = clock();
     zeroCheck.sample(v, sensorTime);
     handlePressure();
+    if (state.armed && state.manual && owner === "remote")
+      pressurePulses.sample(v,calibration.Base,cutoff,sensorTime);
     if (!receiverDemo && document.hidden && state.armed) timer.pulse();
   },
   onStatus(k, s) {
@@ -249,15 +255,21 @@ function showSpeed(speed, cap) {
   put("motor",String(speed));
   put("cap",Number.isFinite(cap) ? "Limit " + cap + "%" : "Waiting");
   $("stroke").classList.toggle("moving",speed > 0);
-  if (!speed || reducedMotion.matches) {
+  if (reducedMotion.matches || !Number.isFinite(cap)) {
     travel?.cancel();
     travel = null;
     return;
   }
+  // Freeze in place on lift. Keep phase through every change of speed.
+  if (!speed) {
+    if (travel?.playState === "running") travel.pause();
+    return;
+  }
   travel ??= $("shuttle").animate(
-    [{transform:"translateY(0)"},{transform:"translateY(-212.5%)"}],
-    {duration:1000,iterations:Infinity,direction:"alternate",easing:"ease-in-out"}
+    [{transform:"translateY(0)"},{transform:"translateY(-177px)"}],
+    {duration:1000,iterations:Infinity,direction:"alternate",easing:"cubic-bezier(.37,0,.63,1)"}
   );
+  if (travel.playState === "paused") travel.play();
   const rate = .48 + speed * .046;
   if (travel.playbackRate !== rate) travel.updatePlaybackRate(rate);
 }
@@ -314,6 +326,8 @@ function zero(force = false) {
 }
 function halt(reason) {
   zero(true);
+  pressurePulses.reset();
+  feedbackPulses?.reset();
   recovery.close();
   if ($("reward").open) $("reward").close();
   if (hostTouch()) {
@@ -506,6 +520,7 @@ function arm(source) {
   if (source === "remote" && !receiverDemo && !conn?.open) return status("Waiting for a guest.");
   setup.close();
   owner = source;
+  pressurePulses.reset();
   state.manual = toy === VG && source === "remote";
   if (state.manual && state.until) state.setMinimum(state.minimum);
   state.arm();
@@ -551,6 +566,7 @@ function current() {
     mode: state.mode,
     seconds: state.seconds,
     ...(state.manual && {
+      pulse: pressurePulses.latest(now),
       minimum: state.minimum,
       edgeAt: state.edgeAt,
       ready: state.recovered(pressure,cutoff,now) && (preview || sensorFresh()),
@@ -578,6 +594,7 @@ $("previewEdge").onclick = () => {
   if (!preview || !state.armed) return;
   // Advance only the simulated recovery and pressure signal.
   state.pressure(0, cutoff, Math.max(clock(), state.until));
+  pressurePulses.reset();
   pressure = cutoff;
   handlePressure();
   render(current());
@@ -621,6 +638,7 @@ function stopGuest() {
   release();
   if (isGuest && snapshot) {
     action({type:"stop", epoch:snapshot.epoch});
+    feedbackPulses?.reset();
     $("pad").disabled = true;
   }
   else if (owner === "self") halt("Local test stopped.");
@@ -640,7 +658,7 @@ $("recapDone").onclick = $("closeRecap").onclick = () => $("recap").close();
 // A host still running the previous version only provides whole seconds left.
 let recoveryStart;
 function showRecovery(s) {
-  put("edgeNumber","Edge " + s.edges);
+  put("edgeNumber",(preview ? "Preview · Edge " : "Edge ") + s.edges);
   if (!recovery.open) recoveryStart = s.stamp - (s.minimum - s.rest) * 1000;
   const elapsed = Math.max(0,(s.stamp - (s.edgeAt ?? recoveryStart)) / 1000);
   put("elapsedRest",timeText(Math.floor(elapsed)));
@@ -654,8 +672,8 @@ function showRecovery(s) {
   $("signal").setAttribute("d",line);
   $("area").setAttribute("d",line+" L316 76 L"+(316-(s.stamp-points[0].t)*.039)+" 76 Z");
   $("tip").setAttribute("cy",y(s.bar));
-  put("readyNote",s.rest ? s.rest + "s left until minimum" :
-    s.ready ? "Resume when you’re ready" : "Waiting for Civet to settle");
+  put("readyNote",s.rest ? "Minimum ends in " + s.rest + "s" :
+    s.ready ? "Resume when you’re ready" : "Waiting for pressure to settle");
   $("resumeControl").disabled = !s.ready;
   if (!recovery.open) recovery.showModal();
 }
@@ -707,8 +725,12 @@ function render(s) {
   }
   if (snapshot?.armed && !s.armed && snapshot.toy === VG) responseHistory.finish(true);
   guestDisplay(s);
+  put("edgeLabel",s.toy === VG ? "Edge level" : "Arousal");
+  $("levelPct").hidden = s.toy !== VG || !s.armed;
+  if (s.toy === VG) put("levelPct",Math.round(s.bar * 100) + "%");
   drawChannels(s);
   updateReward(s);
+  feedbackPulses?.render(s);
   $("guestTease").value = Math.min(1, s.edges / 100);
   if (snapshot?.epoch !== s.epoch || !s.armed || s.held) clearTouch();
   snapshot = s;
@@ -730,7 +752,7 @@ function render(s) {
   $("minus").disabled = !s.armed || s.seconds <= 10;
   $("plus").disabled = !s.armed || s.seconds >= 90;
   $("seconds").textContent = s.seconds + "s";
-  put("message", s.minimum ? "You decide when to resume after each cooldown." : s.held
+  put("message", s.minimum ? "100% is the host’s cutoff. After the minimum, you decide when to resume." : s.held
     ? (s.rest ? "Cooldown · " + s.rest + "s" : "Waiting for the bar to settle")
     : (s.armed ? "Change how long the next cooldown lasts." : "Waiting for the host to enable control."));
   $("powerForm").querySelector("button").disabled = $("pad").disabled = $("setPower").disabled =
@@ -1023,6 +1045,24 @@ function moveDevice(s,now) {
     write.finally(() => { if (pendingSpeed === write) pendingSpeed = null; });
   }
 }
+// Preview is isolated from the device and peer code. Simulate both the
+// sustained level and shorter pressure changes, including during recovery.
+let previewBase = 0, previewContactAt = null;
+function previewPressure(now) {
+  if (state.until) {
+    previewContactAt = null;
+    previewBase = cutoff * previewRecovery(now-state.edgeAt);
+    return previewBase;
+  }
+  const contact = touch.update(now,state,powerLimits[VG]);
+  previewBase = Math.max(0,Math.min(cutoff,previewBase +
+    (contact?.speed ? .32 + .036 * contact.speed : -1.7)));
+  if (contact?.speed) previewContactAt ??= now;
+  else previewContactAt = null;
+  const phase = (((now-previewContactAt) % 1640) - 1250)/145;
+  const bump = contact?.speed && previewBase > 8 ? 12*Math.exp(-phase*phase) : 0;
+  return Math.min(cutoff,previewBase + bump);
+}
 function tick() {
   const now = clock();
   if (isGuest) {
@@ -1036,10 +1076,13 @@ function tick() {
     if (receiverDemo) simulateGuest(now);
     if (preview) {
       if (state.armed) {
-        const contact = toy === VG && touch.update(now,state,powerLimits[VG]);
-        const delta = toy === VG ? contact?.speed ? .32 + .036 * contact.speed : -1.7 :
-          state.level > 0 && !state.until ? state.level * .018 : -1.7;
-        pressure = Math.max(0,Math.min(100,pressure + delta));
+        if (toy === VG) {
+          pressure = previewPressure(now);
+          pressurePulses.sample(pressure,calibration.Base,cutoff,now);
+        } else {
+          const delta = state.level > 0 && !state.until ? state.level * .018 : -1.7;
+          pressure = Math.max(0,Math.min(100,pressure + delta));
+        }
         handlePressure();
       }
     } else if (
@@ -1208,7 +1251,9 @@ $("invite").onclick = () => {
   if (state.armed) halt("Local test ended.");
   closeValve();
   resetTouch();
-  Object.assign(state, new Session());
+  // Creating a link resets session history but retains the host slider.
+  const {minimum} = state;
+  Object.assign(state, new Session(), {minimum});
   $("invite").disabled = true;
   net("Opening invite…");
   startPeer(true);
