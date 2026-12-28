@@ -1,0 +1,142 @@
+/* The host keeps the live mirror above the private session controls. */
+body:not(.visitor) #host {
+  --gutter: clamp(.85rem, 3.8vw, 1.18rem);
+  --surface: linear-gradient(145deg, #baffd508, transparent 56%), var(--card);
+  font-variant-numeric: tabular-nums;
+}
+body:not(.visitor) #host .card {
+  min-width: 0;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 20px;
+  box-shadow: 0 8px 30px #0002, inset 0 1px #ffffff05;
+}
+body:not(.visitor) #host :is(.panel,#privatePanel) { padding: var(--gutter); gap: .8rem }
+body:not(.visitor) #host .monitor { gap: .8rem; min-width: 0 }
+body:not(.visitor) #host #padMirror figcaption { padding: .7rem var(--gutter); font-size: .93rem }
+body:not(.visitor) #host :is(#preview, #devices, #mid) {
+  min-height: 44px;
+  color: var(--mint);
+  font-size: .89rem;
+}
+body:not(.visitor) #host #invite { color: var(--mint); border-color: #8cf4bc66; background:#8cf4bc10 }
+body:not(.visitor) #host #touchState { color: var(--sub); background: #07130e77 }
+body:not(.visitor) #host .mirrorSurface {
+  --hue: var(--mint);
+  background: radial-gradient(ellipse at 52% 65%, #174b396b, transparent 70%), #06100d;
+}
+body:not(.visitor) #host #mirrorArt { filter: hue-rotate(-135deg) }
+body:not(.visitor) #host .focus { gap: .72rem; text-shadow: 0 2px 8px #06100d }
+body:not(.visitor) #host .focus::before { background: radial-gradient(ellipse, #06100dfc 10%, transparent 66%) }
+body:not(.visitor) #host :is(.focus > i, #fingerDot) {
+  color: var(--mint);
+  background: radial-gradient(circle at 50% 57%, #14543c, #09251c 65%, #549275 78%);
+  border-color: #8cf4bc9c;
+  box-shadow: inset 0 -2px 7px #8cf4bc47, 0 0 22px #8cf4bc2e;
+}
+body:not(.visitor) #host .stats { padding: .78rem 0; grid-template-columns: 1fr .78fr 1.24fr }
+body:not(.visitor) #host .stats b { font-weight: 620; margin-top: .23rem }
+body:not(.visitor) #host :is(.stats [data-icon],#padMirror figcaption i,#maxValue,#delayHostValue) { color: var(--mint) }
+body:not(.visitor) #host.vgHost #hostSignal { padding: 0 var(--gutter) .88rem }
+body:not(.visitor) #host .meter { background: #ffffff21 }
+body:not(.visitor) #host #privatePanel { background: var(--surface) }
+body:not(.visitor) #host .airButtons button { color: #a9f5c9; border-color: #7afdb247; background: #153426 }
+body:not(.visitor) #host .airButtons button + button { color: #c9dcf5; border-color: #8bbcff47; background: #172b34 }
+body:not(.visitor) #host .airButtons button[aria-pressed=true] { box-shadow: inset 0 0 0 2px currentColor; background: #264d41 }
+body:not(.visitor) #host #sentCue { color: var(--mint); text-align: right }
+body:not(.visitor) #host .cueButtons {
+  display:grid;
+  grid-template-columns:repeat(4,minmax(0,1fr));
+  gap:.4rem;
+}
+body:not(.visitor) #host .cueButtons button { padding: .5rem .15rem; font-size: .86rem; min-height:48px }
+body:not(.visitor) #host .cueButtons button:nth-child(3) { color: #ffd190 }
+body:not(.visitor) #host .cueButtons button:last-child { color: var(--mint) }
+body:not(.visitor) #host .cueButtons button:active { background: #23503a; border-color: var(--mint) }
+body:not(.visitor) #host #minimumHost {
+  background: #8cf4bc07;
+  border: 1px solid #8cf4bc2e;
+  border-radius: 14px;
+  padding: .8rem;
+}
+body:not(.visitor) :is(#host, #reward) input[type=range] {
+  --rail: linear-gradient(90deg, #52d49e, var(--mint) var(--p, 0%), #394b42 var(--p, 0%));
+  min-height: 40px;
+}
+body:not(.visitor) :is(#host, #reward) input[type=range]::-webkit-slider-runnable-track { background: var(--rail) }
+body:not(.visitor) :is(#host, #reward) input[type=range]::-moz-range-track { background: var(--rail) }
+body:not(.visitor) :is(#host, #reward) input[type=range]::-webkit-slider-thumb {
+  width: 22px;
+  height: 22px;
+  margin-top: -8px;
+  background: var(--ink);
+  box-shadow: 0 0 0 4px #8cf4bc26, 0 0 12px #06100d;
+}
+body:not(.visitor) :is(#host, #setupDialog) .primary {
+  color: #041910;
+  background: linear-gradient(160deg, #bcffcf, var(--mint));
+  box-shadow: 0 3px 14px #8cf4bc11;
+}
+body:not(.visitor) :is(#host, #reward) .stop { border-color: #ff8ca5bb; color: #ff9aac; background: #25191c }
+body:not(.visitor) #host #hostActions {
+  position: sticky;
+  z-index: 5;
+  bottom: max(.5rem, env(safe-area-inset-bottom));
+  background: #0a1510;
+  box-shadow: 0 0 0 8px #0a1510, 0 -10px 20px #06100d77;
+}
+body:not(.visitor) #host #hostActions button { min-height:52px; padding-inline:.46rem }
+body:not(.visitor) #host :is(button, input, a, select) { scroll-margin-block: 4rem 7rem }
+body:not(.visitor) :is(#setupDialog, #reward) { background: var(--card); border-radius: 22px; max-height: 92dvh }
+body:not(.visitor) :is(#setupDialog, #reward)::backdrop { background:#030d09ce }
+body:not(.visitor) #setupDialog > .line:first-child { background: #14251e; padding: .7rem 1rem }
+body:not(.visitor) :is(#setupDialog, #reward) .panel { padding: 1rem; gap: .84rem }
+body:not(.visitor) #reward .rewardArt {
+  background: radial-gradient(ellipse at 50% -20%, #73384999, transparent 76%), #0b1511;
+  border-bottom: 1px solid var(--line);
+  padding: 1.1rem;
+  gap: .33rem;
+}
+body:not(.visitor) #reward .rewardArt i { font-size: 1.65rem; color: var(--pink) }
+body:not(.visitor) #reward .rewardArt strong { font-size: 2.6rem }
+body:not(.visitor) #reward #rewardStop {
+  min-height: 50px;
+  position: sticky;
+  bottom: .6rem;
+  box-shadow: 0 0 0 .62rem var(--card);
+}
+@media (max-width:780px) {
+  body:not(.visitor) #host .layout { gap: .7rem }
+  body:not(.visitor) #host .monitor { display: contents }
+  body:not(.visitor) #host .monitor > .card { width: 100% }
+  body:not(.visitor) #host .meters { order: 2 }
+  body:not(.visitor) #host #hostCues { order: -1 }
+  body:not(.visitor) #host .monitor > .card:first-child { order: -2 }
+  body:not(.visitor) #host .stats span { gap: .25rem; font-size: .8rem }
+  body:not(.visitor) #host .stats b { font-size: 1.32rem }
+  body:not(.visitor) #host .focus > i { width: 52px; height: 52px }
+  body:not(.visitor) #host #hostActions {
+    bottom:0;
+    width:100%;
+    margin:0;
+    padding: .7rem 0 max(.7rem, env(safe-area-inset-bottom));
+    box-shadow: 0 10px 0 2rem #0a1510, 0 -12px 22px #03110c8c;
+    clip-path: inset(-1rem -2rem 0);
+    border-top: 1px solid var(--border);
+  }
+  body:not(.visitor) :is(#host, #setupDialog) :is(input,select) { font-size: 1rem }
+}
+@media (max-width:380px) {
+  body:not(.visitor) #host .cueButtons { grid-template-columns: repeat(2,minmax(0,1fr)) }
+  body:not(.visitor) #host #hostActions button { font-size: .95rem }
+  body:not(.visitor) #host .stats span { font-size: .73rem }
+  body:not(.visitor) #host :is(#preview, #devices) { font-size: .8rem; padding-inline:.15rem }
+  body:not(.visitor) #host .step button { min-width: 38px }
+  body:not(.visitor) #host .airButtons button { font-size: .8rem; padding-inline:.35rem }
+}
+body:not(.visitor) #host .private { color: var(--sub) }
+body:not(.visitor) #host .tease { background:#ffffff21 }
+body:not(.visitor) #host .tease::-webkit-progress-bar { background:transparent }
+body:not(.visitor) #host .tease::-webkit-progress-value { background:var(--mint) }
+body:not(.visitor) #host .tease::-moz-progress-bar { background:var(--mint) }
+body:not(.visitor) #host .glow { background: linear-gradient(0deg, #0e372133, #8cf4bc3b); box-shadow: inset 0 2px var(--mint) }

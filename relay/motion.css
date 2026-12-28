@@ -1,0 +1,100 @@
+.minimum output,#responseValue{font-variant-numeric:tabular-nums;color:var(--pink);font-weight:650}
+.minimum input{width:100%;margin:.5rem 0}
+.minimum small{display:block}
+/* Keep the moving sleeve beside the touch area so the controlling hand
+   never covers the speed indication. Only the pad accepts gestures. */
+.touchMode .playSurface{display:grid;grid-template-columns:34% minmax(0,1fr)}
+.touchMode .playSurface:has(#stroke[hidden]){grid-template-columns:1fr}
+#stroke{display:grid;grid-template-rows:auto 1fr auto;justify-items:center;gap:1rem;padding:1rem 0;background:radial-gradient(ellipse at 50% 48%,#46355566,transparent 70%),linear-gradient(100deg,#100e19,#211a30);border-right:1px solid #ffffff1a;font-variant-numeric:tabular-nums;text-align:center;user-select:none}
+.readout>span,#dial small,#edgeNumber{text-transform:uppercase;font-size:.69rem;letter-spacing:.13em;color:#dac9e5}
+.readout strong{display:block;font-size:2.25rem;line-height:1.08;letter-spacing:-.045em}
+.readout small{margin-left:.16em;color:var(--mint);font-size:1.2rem}
+#cap{color:var(--mint);font-size:.8rem}
+.instrument{position:relative;width:100%;max-width:178px;min-height:0}
+.instrument>svg{position:absolute;inset:0;display:block;width:100%;height:100%;overflow:visible}
+#shuttle{transform-origin:0 0}
+.sleeveLamp{filter:drop-shadow(0 0 3px #7fffe599)}
+.touchMode #pad .focus{width:75%;margin-right:6%}
+.touchMode #pad .touchScale{right:.85rem}
+#recovery{width:min(92vw,398px);background:radial-gradient(ellipse at 50% 20%,#3f2545,transparent 55%),#17121f;text-align:center;font-variant-numeric:tabular-nums}
+.recoveryBody{padding:1.5rem;display:grid;gap:.8rem}
+#edgeNumber{font-size:.9rem;letter-spacing:.19em;color:#ffc0dc;margin:0}
+#dial{width:clamp(125px,24svh,196px);aspect-ratio:1;margin:.4rem auto;padding:5px;border-radius:50%;background:conic-gradient(#ff9bbd,#c497ff var(--left),#ffffff17 var(--left));box-shadow:0 0 32px #ed91fe20}
+#dial div{display:grid;align-content:center;gap:.3rem;border-radius:50%;height:100%;background:radial-gradient(circle,#36203e,#191420)}
+#elapsedRest{font-size:clamp(1.55rem,5.2svh,2.62rem);letter-spacing:-.05em;line-height:1}
+#floorText,#readyNote{margin:0;color:#d2c7df;font-size:.93rem}
+#floorText{margin-bottom:.65rem}
+#recovery .line{font-size:.9rem}
+.scope{display:block;width:100%;height:clamp(42px,10svh,80px);background:repeating-linear-gradient(90deg,#ffffff08 0 1px,transparent 1px 10%)}
+#resumeControl{min-height:50px}
+#resumeControl:enabled{background:var(--mint);color:#102720}
+#endRecovery{color:#ffadc2}
+@media(max-width:780px){
+ #stroke{padding:.85rem 0;gap:.75rem}
+ .readout strong{font-size:1.9rem}
+ .touchMode #pad{height:clamp(285px,45svh,480px)}
+ .readout>span{font-size:.61rem}
+}
+@media(max-height:680px){
+ .recoveryBody{padding:1rem;gap:.45rem}
+}
+#resumeControl:disabled{opacity:1;background:#392c43;color:#d6c7e1}
+
+
+/* Pressure and stroke are independent. Mint tracks the target, rose tracks pressure. */
+#levelPct,#responseValue{font-variant-numeric:tabular-nums;color:#ff9aba}
+.heart{position:relative;display:inline-flex;color:#ff95bc}
+#restHeart{position:absolute;inset:0;opacity:0;color:#ffc3d5;filter:drop-shadow(0 0 5px #ff6299)}
+.heart i:last-child svg{fill:currentColor}
+#pulseRow{display:flex;align-items:center;gap:.8rem;min-height:34px;font-size:.84rem;color:#e7cfdf}
+#guestSignal #vibration{margin-top:.42rem;width:100%;justify-content:space-between;color:var(--sub)}
+#pulseRow>span{flex:none}
+#pulseRow>svg{flex:1;width:100%;height:28px}
+#beats{filter:drop-shadow(0 0 2px #ff6c9966)}
+#vibration{display:flex;gap:.55rem;flex:none;padding:0 .1rem;min-height:42px;background:transparent;border:0;font-size:inherit;border-radius:6px}
+#vibration i{width:34px;height:20px;display:grid;align-items:center;background:#494053;padding:3px;border-radius:99px}
+#vibration i::after{content:"";width:14px;height:14px;border-radius:50%;background:#f5edf9}
+#vibration[aria-checked=true] i{background:var(--mint)}
+#vibration[aria-checked=true] i::after{background:#143328;justify-self:end}
+#dial{position:relative}
+#dialHalo{position:absolute;pointer-events:none;inset:-2px;border-radius:50%;opacity:0;box-shadow:0 0 25px 6px #ff4c8980,inset 0 0 17px 4px #fa78af80;border:2px solid #ffceea}
+#edgeNumber{outline:0}
+#recovery #pulseRow{margin-top:-.42rem}
+#recovery .scope{border-radius:5px}
+#recovery #signal{stroke-linecap:round;stroke-linejoin:round;filter:drop-shadow(0 1px 4px #ff729a59)}
+#recovery #tip{filter:drop-shadow(0 0 4px #ff729a)}
+@media(max-width:780px){
+  .touchMode .signalTop:has(#vibration:not([hidden])){padding-bottom:.4rem}
+  .touchMode .signalTop .cluster{gap:.4rem}
+  .touchMode .signalTop #vibration{margin-top:.1rem}
+  .touchMode #pad{height:clamp(275px,42svh,458px)}
+}
+@media(max-height:780px){
+  #recovery .recoveryBody{gap:.58rem;padding:1rem 1.2rem}
+  #dial{width:clamp(110px,21svh,168px);margin:.05rem auto}
+  #elapsedRest{font-size:clamp(1.6rem,4.6svh,2.2rem)}
+  #floorText{margin-bottom:.2rem}
+}
+@media(max-height:620px){
+  #recovery .recoveryBody{gap:.4rem;padding:.75rem 1rem}
+  #recovery .scope{height:8svh}
+}
+@media(min-width:781px){
+  .touchMode #pad .focus{width:82%}
+  .touchMode #padTitle{font-size:clamp(1.46rem,2.3vw,2rem)}
+}
+@media(max-height:760px) and (max-width:780px){
+  .visitor:has(.touchMode) .topbar{min-height:42px}
+  .visitor:has(.touchMode) .intro{margin:.58rem 0}
+  .visitor:has(.touchMode) .intro h1{font-size:1.68rem}
+  .visitor .touchMode .controller,.visitor .touchMode #touchFooter{padding-block:.6rem}
+  .visitor .touchMode .layout{gap:.56rem}
+  .visitor .touchMode .signalTop{padding-top:.5rem}
+  .visitor .touchMode #pad{height:clamp(238px,41svh,311px)}
+  .visitor #stroke{padding-block:.5rem;gap:.35rem}
+  .visitor .touchMode #pad .focus{gap:.6rem}
+}
+@supports (width: 1cqh){
+  .instrument{container-type:size}
+  .instrument>svg{width:min(100%,58cqh);margin-inline:auto}
+}
