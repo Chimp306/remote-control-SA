@@ -1,5 +1,5 @@
-import { PulseDetector, previewRecovery } from "./pulses.js?v=pulse-1";
-import { guestPulses } from "./pulse-view.js?v=pulse-1";
+import { PulseDetector, previewRecovery } from "./pulses.js?v=edge-pulses-1";
+import { guestPulses } from "./pulse-view.js?v=edge-pulses-1";
 import { decorate, silk } from "../app/studio.js?v=14a";
 import { deviceFetch, sessionClock } from "../app/session-clock.js";
 import { playOptions } from "../app/play-options.js";
@@ -147,7 +147,7 @@ const dev = new DeviceManager({
     sensorTime = clock();
     zeroCheck.sample(v, sensorTime);
     handlePressure();
-    if (state.armed && state.manual && owner === "remote")
+    if (state.armed && state.manual && state.until && owner === "remote")
       pressurePulses.sample(v,calibration.Base,cutoff,sensorTime);
     if (!receiverDemo && document.hidden && state.armed) timer.pulse();
   },
@@ -358,6 +358,7 @@ function handlePressure() {
   const timing = preset ? {startPercent: preset.startPercent, sampledAt: sensorTime} : undefined;
   if (state.pressure(pressure, cutoff, now, calibration.Base, lead, timing)) {
     if (toy === VG) {
+      pressurePulses.reset();
       touch.edge(now);
       closeValve();
     }
@@ -566,7 +567,7 @@ function current() {
     mode: state.mode,
     seconds: state.seconds,
     ...(state.manual && {
-      pulse: pressurePulses.latest(now),
+      ...(state.until && {pulse: pressurePulses.latest(now)}),
       minimum: state.minimum,
       edgeAt: state.edgeAt,
       ready: state.recovered(pressure,cutoff,now) && (preview || sensorFresh()),
@@ -594,7 +595,6 @@ $("previewEdge").onclick = () => {
   if (!preview || !state.armed) return;
   // Advance only the simulated recovery and pressure signal.
   state.pressure(0, cutoff, Math.max(clock(), state.until));
-  pressurePulses.reset();
   pressure = cutoff;
   handlePressure();
   render(current());
@@ -785,6 +785,7 @@ function receive(d, source) {
   }
   if (state.manual && d.type === "resume") {
     if (preview || sensorFresh()) state.resume(d,clock(),pressure,cutoff);
+    if (!state.until) pressurePulses.reset();
     return;
   }
   if (toy === VG && d.type === "rest" && d.epoch === state.epoch && state.until &&
@@ -1045,23 +1046,12 @@ function moveDevice(s,now) {
     write.finally(() => { if (pendingSpeed === write) pendingSpeed = null; });
   }
 }
-// Preview is isolated from the device and peer code. Simulate both the
-// sustained level and shorter pressure changes, including during recovery.
-let previewBase = 0, previewContactAt = null;
+// Only the simulated edge cooldown has pulses. Normal play builds smoothly.
 function previewPressure(now) {
-  if (state.until) {
-    previewContactAt = null;
-    previewBase = cutoff * previewRecovery(now-state.edgeAt);
-    return previewBase;
-  }
+  if (state.until) return cutoff * previewRecovery(now-state.edgeAt);
   const contact = touch.update(now,state,powerLimits[VG]);
-  previewBase = Math.max(0,Math.min(cutoff,previewBase +
-    (contact?.speed ? .32 + .036 * contact.speed : -1.7)));
-  if (contact?.speed) previewContactAt ??= now;
-  else previewContactAt = null;
-  const phase = (((now-previewContactAt) % 1640) - 1250)/145;
-  const bump = contact?.speed && previewBase > 8 ? 12*Math.exp(-phase*phase) : 0;
-  return Math.min(cutoff,previewBase + bump);
+  const delta = contact?.speed ? .32 + .036 * contact.speed : -1.7;
+  return Math.max(0,Math.min(cutoff,pressure + delta));
 }
 function tick() {
   const now = clock();
@@ -1078,7 +1068,7 @@ function tick() {
       if (state.armed) {
         if (toy === VG) {
           pressure = previewPressure(now);
-          pressurePulses.sample(pressure,calibration.Base,cutoff,now);
+          if (state.until) pressurePulses.sample(pressure,calibration.Base,cutoff,now);
         } else {
           const delta = state.level > 0 && !state.until ? state.level * .018 : -1.7;
           pressure = Math.max(0,Math.min(100,pressure + delta));

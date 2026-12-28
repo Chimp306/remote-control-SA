@@ -52,19 +52,28 @@ export class PulseDetector {
 export class PulseTrack {
   constructor() { this.reset(); }
   reset() {
+    this.edgeAt = null;
     this.events = [];
     this.lastAt = -Infinity;
     this.lastLocal = -Infinity;
     this.previous = null;
   }
-  read({stamp,pulse},now,visible) {
+  read({stamp,pulse,held,edgeAt},now,visible) {
+    if (!held || !Number.isFinite(edgeAt) || edgeAt > stamp) {
+      this.reset();
+      return;
+    }
+    if (this.edgeAt !== edgeAt) {
+      this.reset();
+      this.edgeAt = edgeAt;
+    }
     if (!Number.isFinite(stamp) || (this.previous && stamp <= this.previous.stamp)) return;
     const continuous = this.previous && this.previous.visible && visible &&
       now-this.previous.now < 500 && stamp-this.previous.stamp < 500;
     this.previous = {now,stamp,visible};
     this.events = this.events.filter(p => stamp-p.at < 6000);
     if (!pulse || !Number.isFinite(pulse.at) || ![1,2,3].includes(pulse.size) ||
-        pulse.at <= this.lastAt || pulse.at > stamp || stamp-pulse.at > MAX_AGE) return;
+        pulse.at < edgeAt || pulse.at <= this.lastAt || pulse.at > stamp || stamp-pulse.at > MAX_AGE) return;
     this.lastAt = pulse.at;
     if (!continuous || now-this.lastLocal < 250) return;
     this.lastLocal = now;

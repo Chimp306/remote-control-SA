@@ -11,8 +11,8 @@
   <link rel="stylesheet" href="./style.css?v=touch-1">
   <link rel="stylesheet" href="./touch.css?v=range-1">
   <script defer src="./peerjs.min.js"></script>
-  <script type="module" src="./app.js?v=pulse-1"></script>
-  <link rel="stylesheet" href="./motion.css?v=pulse-1">
+  <script type="module" src="./app.js?v=edge-pulses-1"></script>
+  <link rel="stylesheet" href="./motion.css?v=edge-pulses-1">
 </head>
 <body>
   <svg class="definitions" width="0" height="0" aria-hidden="true">
@@ -169,9 +169,6 @@
                   <linearGradient id="mouth" x2=".24" y2="1">
                     <stop stop-color="#74abae"/><stop offset=".45" stop-color="#33444e"/><stop offset="1" stop-color="#aad5d4"/>
                   </linearGradient>
-                  <linearGradient id="pulseLight">
-                    <stop stop-color="#ff699c"/><stop offset=".38" stop-color="#fff1fd"/><stop offset="1" stop-color="#ff508e"/>
-                  </linearGradient>
                   <pattern id="ruler" width="12" height="38" patternUnits="userSpaceOnUse">
                     <path d="M0 1h9 M0 10.5h4 M0 20h4 M0 29.5h4" stroke="#dacbfc" stroke-opacity=".33" stroke-width="1.4"/>
                   </pattern>
@@ -206,10 +203,6 @@
                   <path d="M20 313 V326 C20 351 140 351 140 326 V313 C131 336 29 336 20 313Z" fill="url(#alloy)"/>
                   <use href="#band" y="90" stroke="#13232c" stroke-width="6" fill="none"/>
                   <use href="#band" y="90" stroke="url(#aqua)" stroke-width="2.8" fill="none"/>
-                  <g id="sleeveGlow" opacity="0" fill="none" stroke="url(#pulseLight)">
-                    <use href="#band" y="7" stroke-width="6"/><use href="#band" y="90" stroke-width="5"/>
-                    <rect x="57" y="265" width="46" height="50" rx="15" stroke-width="3.5"/>
-                  </g>
                 </g>
               </svg>
             </div>
@@ -224,7 +217,7 @@
             </span>
             <span class="bloom" aria-hidden="true"></span>
             <span class="focus"><i data-icon="hand"></i><i class="print" aria-hidden="true"><svg><use href="#print"/></svg></i><span id="padTitle">Touch to set power</span><small id="padHint">Idle · 0% power</small></span>
-            <i id="myFinger" hidden><span id="fingerPulse" aria-hidden="true"></span><svg class="print" aria-hidden="true"><use href="#print"/></svg></i>
+            <i id="myFinger" hidden><svg class="print" aria-hidden="true"><use href="#print"/></svg></i>
           </button>
           </div>
           <div id="touchFooter" hidden class="line"><span class="cluster"><i data-icon="hand"></i><span id="touchTip">Lift to stop</span></span><span id="paceLabel">No contact</span></div>
@@ -247,7 +240,7 @@
             <div class="line">
               <span id="edgeLabel">Arousal</span>
               <span class="cluster"><span id="trend" hidden></span><strong id="levelPct" hidden></strong>
-                <span class="heart"><i data-icon="heart"></i><i id="guestHeart" data-icon="heart"></i></span>
+                <i data-icon="heart"></i>
               </span>
             </div>
             <div class="meter"><i id="bar"></i></div>
@@ -257,7 +250,7 @@
                 <path d="M1 14H159" stroke="#ba9bb980" stroke-width="2" stroke-linecap="round" stroke-dasharray=".1 5"/>
                 <path id="beats" stroke="#ff93bb" stroke-width="3" stroke-linecap="round"/>
               </svg>
-              <button id="vibration" type="button" role="switch" aria-checked="false" title="Vibrate this phone with each pulse" hidden>
+              <button id="vibration" type="button" role="switch" aria-checked="false" title="Vibrate this phone with pressure pulses during edge cooldown" hidden>
                 <span id="vibrationLabel">Vibrate</span><i aria-hidden="true"></i>
               </button>
             </div>

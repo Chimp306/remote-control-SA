@@ -1,4 +1,4 @@
-import { PulseTrack } from "./pulses.js?v=pulse-1";
+import { PulseTrack } from "./pulses.js?v=edge-pulses-1";
 
 const $ = id => document.getElementById(id);
 const reducedMotion = matchMedia("(prefers-reduced-motion: reduce)");
@@ -28,11 +28,17 @@ export function guestPulses() {
   document.addEventListener("visibilitychange",quiet);
   window.addEventListener("pagehide",quiet);
 
+  function clearEdge() {
+    if (enabled) vibrate(0);
+    track.reset();
+    for (const id of ["dialHalo","restHeart"])
+      for (const animation of $(id).getAnimations()) animation.cancel();
+    $("beats").removeAttribute("d");
+  }
   function reset() {
     choose(false);
-    track.reset();
+    clearEdge();
     row.hidden = true;
-    $("beats").removeAttribute("d");
     $("guestSignal").append(row);
   }
   function render(s) {
@@ -41,8 +47,16 @@ export function guestPulses() {
       return;
     }
     const parent = s.held ? $("restPulses") : $("guestSignal");
-    if (row.parentElement !== parent) parent.append(row);
-    row.hidden = false;
+    if (row.parentElement !== parent) {
+      if (!s.held) clearEdge();
+      parent.append(row);
+    }
+    row.hidden = !s.held && !supported;
+    if (!toggle.disabled) {
+      const label = s.held ? "Vibrate" : "Vibrate during cooldown";
+      if ($("vibrationLabel").textContent !== label) $("vibrationLabel").textContent = label;
+    }
+    if (!s.held) return;
     const size = track.read(s,performance.now(),!document.hidden);
     const marks = track.events.map(({at,size}) => {
       const x = 156 - (s.stamp-at)*.025;
@@ -58,14 +72,7 @@ export function guestPulses() {
     }
     if (reducedMotion.matches) return;
     // Each flash follows one detected pressure peak. No idle pulse loop.
-    if (!s.held && !$("myFinger").hidden) {
-      $("fingerPulse").animate?.([
-        {opacity:.8,transform:"scale(1)"},
-        {opacity:0,transform:"scale("+(1.45+size*.35)+")"}
-      ],{duration:340,easing:"ease-out"});
-    }
-    const lit = s.held ? ["dialHalo","restHeart"] : ["sleeveGlow","guestHeart"];
-    for (const id of lit) {
+    for (const id of ["dialHalo","restHeart"]) {
       $(id).animate?.([{opacity:0},{opacity:.4+size*.2,offset:.12},{opacity:0}],
         {duration:230+size*45,easing:"ease-out"});
     }

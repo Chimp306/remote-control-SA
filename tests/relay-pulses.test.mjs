@@ -54,7 +54,7 @@ test("rapid fluctuations cannot repeatedly trigger the guest", () => {
 test("only one alert per fresh event, no replay on resume or delayed bursts", () => {
   const t = new PulseTrack();
   const update = (stamp,at,now=stamp,visible=true,size=2) =>
-    t.read({stamp,pulse:{at,size}},now,visible);
+    t.read({stamp,held:true,edgeAt:0,pulse:{at,size}},now,visible);
   assert.equal(update(100,90),undefined);
   assert.equal(update(200,190),2);
   assert.equal(update(300,190),undefined);
@@ -90,4 +90,21 @@ test("a distinct pressure pulse during a steady build works at any sample offset
     assert.equal(events.length,1);
     assert.equal(events[0].at,(position+1)*100);
   }
+});
+
+test("guest accepts pulses only in the current edge cooldown", () => {
+  const t = new PulseTrack();
+  const read = (stamp,held,edgeAt,at) =>
+    t.read({stamp,held,edgeAt,pulse:{at,size:2}},stamp,true);
+  assert.equal(read(100,false,null,90),undefined);
+  assert.equal(read(200,false,null,190),undefined);
+  assert.equal(read(300,true,260,210),undefined);
+  assert.equal(read(400,true,260,250),undefined);
+  assert.equal(read(500,true,260,460),2);
+  assert.equal(t.events.length,1);
+  assert.equal(read(800,false,null,780),undefined);
+  assert.equal(t.events.length,0);
+  assert.equal(read(900,true,890,780),undefined);
+  assert.equal(read(1000,true,890,970),2);
+  assert.equal(t.events.length,1);
 });
